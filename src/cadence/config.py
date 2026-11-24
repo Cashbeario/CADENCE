@@ -77,6 +77,7 @@ class HookConfig:
     command: str
     matcher: str = "*"  # glob on the tool name (pre_tool/post_tool); ignored for other events
     timeout: float = 30.0
+    env: dict[str, str] = field(default_factory=dict)  # extra environment (plugin hooks get CLAUDE_PLUGIN_ROOT)
 
 
 @dataclass
@@ -114,6 +115,8 @@ class Config:
     reflection_cycles: int = 6      # autonomous idea/reflection cycles per day
     max_reflections_per_goal: int = 3
     allow_shell: bool = True
+    self_extend: bool = True      # the agent may install/create its own skills and plugins (global or project)
+    project_plugins: bool = True  # load <project>/.cadence/plugins (arbitrary Python from the project folder)
     reflect_after_turns: bool = True  # after each chat turn / finished task, a reflection pass files memories, ideas and goal proposals
     auto_approve_ideas: bool = False  # autonomously generated goals wait for `goals approve` unless true
     max_parallel_goals: int = 2
@@ -129,6 +132,11 @@ class Config:
     providers: list[Provider] = field(default_factory=lambda: [Provider(**vars(p)) for p in DEFAULT_PROVIDERS])
     browser: dict[str, Any] = field(default_factory=dict)  # executable, headless, width, height
     channels: dict[str, dict[str, Any]] = field(default_factory=dict)  # telegram / whatsapp settings
+    # personal assistant: see trust.py, partner.py and schedule.py
+    trust: dict[str, Any] = field(default_factory=lambda: {"mode": "balanced", "earn_after": 3, "tools": {}})
+    checkin: dict[str, Any] = field(default_factory=lambda: {"enabled": True, "when": "daily 08:30"})
+    home_dir: str = ""              # the Home space's folder; empty = ~/.cadence/home
+    learn_environment: bool = True  # survey the machine (programs, folders, OS) at start-up and daily
 
     def __post_init__(self) -> None:
         self.workspace = Path(self.workspace).resolve()
@@ -138,14 +146,16 @@ class Config:
             self.workspace / ".cadence" / "skills",
             self.workspace / ".agents" / "skills",
         ]
-        self.plugin_dirs = [Path(p) for p in self.plugin_dirs] or [
-            self.home / "plugins",
-            self.workspace / ".cadence" / "plugins",
-        ]
+        # global plugins only: each project loads its own <project>/.cadence/plugins (see runtime.Scope)
+        self.plugin_dirs = [Path(p) for p in self.plugin_dirs] or [self.home / "plugins"]
 
     @property
     def state_dir(self) -> Path:
         return self.home / "state"
+
+    @property
+    def home_space(self) -> Path:
+        return Path(self.home_dir).expanduser() if self.home_dir else self.home / "home"
 
     @property
     def settings_path(self) -> Path:
@@ -176,8 +186,9 @@ def expand_env(value: Any) -> Any:
 
 SCALARS = {
     "max_iterations", "tool_timeout", "compact_trigger", "compact_target", "keep_recent_messages",
-    "tool_output_limit", "reflection_cycles", "max_reflections_per_goal", "allow_shell",
+    "tool_output_limit", "reflection_cycles", "max_reflections_per_goal", "allow_shell", "self_extend", "project_plugins",
     "auto_approve_ideas", "max_parallel_goals", "goal_daily_tasks", "goal_review_minutes", "reflect_after_turns",
+    "home_dir", "learn_environment",
 }
 
 
@@ -231,6 +242,9 @@ def _apply(cfg: Config, data: dict[str, Any], *, replace_lists: bool = False) ->
                             for p in data["providers"] or [] if p.get("url")]
     if "browser" in data:
         cfg.browser.update(data["browser"] or {})
+    for key in ("trust", "checkin"):  # in place: the trust gate reads cfg.trust live
+        if isinstance(data.get(key), dict):
+            getattr(cfg, key).update(data[key])
 
 
 def read_settings(cfg: Config) -> dict[str, Any]:

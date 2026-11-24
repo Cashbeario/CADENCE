@@ -73,6 +73,9 @@ class Hooks:
         self.workspace = Path(workspace or Path.cwd())
         self.shell: list[HookConfig] = []
         self.py: list[_PyHook] = []
+        self.own: list[_PyHook] | None = None  # project-scoped python hooks (only on a `scoped()` clone)
+        self.plugin_shell: list[HookConfig] = []  # shell hooks from globally installed plugins (shared by clones)
+        self.own_shell: list[HookConfig] = []     # shell hooks from this project's plugins (clones only)
         self.set_shell(shell_hooks or [])
 
     def set_shell(self, hooks: list[HookConfig]) -> None:
@@ -85,7 +88,8 @@ class Hooks:
     def scoped(self, workspace: Path) -> "Hooks":
         """Same hooks, run with a different working directory (one per project)."""
         clone = Hooks.__new__(Hooks)
-        clone.workspace, clone.shell, clone.py = Path(workspace), self.shell, self.py
+        clone.workspace, clone.shell, clone.py, clone.own = Path(workspace), self.shell, self.py, []
+        clone.plugin_shell, clone.own_shell = self.plugin_shell, []
         return clone
 
     @staticmethod
@@ -96,13 +100,15 @@ class Hooks:
     def on(self, event: str, fn: Callable[[dict[str, Any]], Any], matcher: str = "*", owner: str = "") -> None:
         event = ALIASES.get(event, event)
         self._check(event)
-        self.py.append(_PyHook(event, fn, matcher, owner))
+        (self.py if self.own is None else self.own).append(_PyHook(event, fn, matcher, owner))
 
     def remove_owner(self, owner: str) -> None:
-        self.py[:] = [h for h in self.py if h.owner != owner]
+        for hooks in (self.py, self.own):
+            if hooks is not None:
+                hooks[:] = [h for h in hooks if h.owner != owner]
 
     def count(self) -> int:
-        return len(self.shell) + len(self.py)
+        return len(self.shell) + len(self.py) + len(self.own or []) + len(self.plugin_shell) + len(self.own_shell)
 
     @staticmethod
     def _matches(event: str, matcher: str, key: str) -> bool:
@@ -111,15 +117,15 @@ class Hooks:
     async def emit(self, event: str, payload: dict[str, Any], key: str = "") -> HookResult:
         """Run every hook for `event` (in registration order: shell first, then Python)."""
         result = HookResult()
-        if not (self.shell or self.py):
+        if not (self.shell or self.py or self.own or self.plugin_shell or self.own_shell):
             return result
         payload = {"event": event, "workspace": str(self.workspace), **payload}
-        for h in self.shell:
+        for h in [*self.shell, *self.plugin_shell, *self.own_shell]:
             if h.event == event and self._matches(event, h.matcher, key):
                 result.merge(await self._run_shell(h, payload))
                 if result.block:
                     return result
-        for h in self.py:
+        for h in [*self.py, *(self.own or [])]:
             if h.event == event and self._matches(event, h.matcher, key):
                 result.merge(await self._run_py(h, payload))
                 if result.block:
@@ -127,14 +133,20 @@ class Hooks:
         return result
 
     async def _run_shell(self, h: HookConfig, payload: dict[str, Any]) -> HookResult:
+        from .ccplugins import claude_payload  # Claude Code hook scripts read tool_name / tool_input / hook_event_name
+
+        proc = None
         try:
             proc = await asyncio.create_subprocess_shell(
                 h.command, cwd=self.workspace, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE, env={**os.environ, "CADENCE_HOOK_EVENT": payload["event"],
-                                                                     "KESTREL_HOOK_EVENT": payload["event"]})  # pre-rename hook scripts
-            out, err = await asyncio.wait_for(proc.communicate(json.dumps(payload, default=str).encode()), h.timeout)
+                stderr=asyncio.subprocess.PIPE,
+                env={**os.environ, "CADENCE_HOOK_EVENT": payload["event"], "KESTREL_HOOK_EVENT": payload["event"],  # KESTREL_: pre-rename scripts
+                     "CLAUDE_PROJECT_DIR": str(self.workspace), **h.env})
+            body = json.dumps({**claude_payload(payload), **payload}, default=str).encode()
+            out, err = await asyncio.wait_for(proc.communicate(body), h.timeout)
         except asyncio.TimeoutError:
-            proc.kill()
+            if proc:
+                proc.kill()
             log.warning("hook %r timed out after %.0fs", h.command, h.timeout)
             return HookResult()
         except OSError as exc:

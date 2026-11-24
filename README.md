@@ -2,11 +2,21 @@
 
 # Cadence
 
-A local-first, autonomous coding agent with a web app. It runs on your own models (LM Studio, Ollama or
-any OpenAI-compatible server) and is built for work that spans days, not just single prompts:
+A local-first personal assistant and long-term partner, with a web app. It runs on your own models (LM Studio,
+Ollama or any OpenAI-compatible server) and is built for work that spans days and weeks, not single prompts. It
+learns from what it does, learns about you and the machine it lives on, and gets better at the things you
+ask of it, coding included.
 
-- **Projects**: named folders the agent is confined to, each with its own chats, goals, tasks, ideas,
-  documents and browser.
+- **A partnership**: a profile of you (preferences, routines, people, work, aspirations, boundaries) and a model
+  of your environment that follow it into every project. It asks when it wants to know more, writes you
+  check-ins, and takes thumbs-up/down feedback to heart.
+- **Time**: reminders, recurring tasks and scheduled check-ins ("every weekday at 8:30, plan my day").
+- **Growth**: a track record of what it can do, built from task outcomes and your feedback. Weak areas
+  become ideas to build a skill for them.
+- **Earned autonomy**: it acts on anything it can undo, asks before anything outward-facing or irreversible,
+  and stops asking about a tool once you've approved it a few times.
+- **Projects**: a **Home** space for everyday requests, plus named folders (a codebase, your taxes, a trip),
+  each with its own chats, goals, tasks, ideas, documents and browser. Code projects get coding guidance.
 - **Long-horizon goals**: a planner breaks objectives into verifiable tasks, runs them, learns from the
   results and keeps going until every success criterion is met.
 - **A shared canvas and browser**: the agent writes documents you can edit together, and drives a real
@@ -57,6 +67,17 @@ The web app is the main interface. A terminal UI is there too: `cadence` (chat),
 
 ## The web app
 
+- **Partner**: the relationship in one place.
+  - **Today**: the latest check-in, approvals waiting for you, and questions Cadence would like to ask.
+  - **About you**: everything it knows about you, by section. Facts it inferred are marked *unconfirmed*
+    until you confirm them; edit or forget anything.
+  - **Environment**: a survey of this machine (OS, hardware, installed programs, folder names and counts,
+    never file contents) and notes about places, services, accounts and devices.
+  - **Schedule**: reminders, recurring tasks and check-ins; toggle, run now, delete.
+  - **Growth**: each ability with its level (new, struggling, capable, strong, expert) and recent outcomes.
+  - **Trust**: autonomy mode, per-tool rules, check-in time, the environment survey and the Home folder.
+- **Approvals**: when the agent wants to send, post, buy, delete or install something, a card asks you.
+  A chat waits for your answer; background work files the request, and the task resumes once you approve.
 - **Projects**: switch from the top of the sidebar. A project is a folder: the agent's file tools, shell and
   sandbox are confined to it. Leave the name empty and the small model names it from the folder's files.
   Edit a project's description and standing instructions for the agent; **archive** projects you are done
@@ -86,6 +107,43 @@ The web app is the main interface. A terminal UI is there too: `cadence` (chat),
 - **Settings**: model roles from a live scan of your servers, per-model parameters, agent and daemon limits,
   sandbox, memory, browser, projects and system status. Applied immediately and kept across restarts; theme
   and active project follow you between browsers.
+
+## The partnership
+
+Everything here is kept in `~/.cadence/state/` and is global: it follows you into every project.
+
+| | What | Where it comes from |
+|---|---|---|
+| Profile | identity, preferences, routines, people, interests, work, aspirations, communication, boundaries | you (Partner view, `cadence profile add`), the agent (`profile_note`), reflection after each turn (unconfirmed until you confirm) |
+| Questions | things it would like to know about you | `ask_later`, reflection; answered in Partner → Today or `cadence profile answer` |
+| Environment | the machine survey, plus notes on places, tools, services, accounts, devices, habits | start-up and daily survey (`learn_environment`), `env_note`, reflection |
+| Schedules | reminders, recurring tasks, check-ins | you, or the agent (`schedule_add`) when you ask it to remember or repeat something |
+| Check-ins | a short note: done, learned, coming up, needs you, questions, suggestions | the `checkin` schedule (default `daily 08:30`), or **Write one now** |
+| Track record | per-area attempts, successes, failures, feedback, level | every finished task (areas from the tools used, skills loaded and the reflection's labels) and 👍/👎 on replies |
+
+The profile, environment, upcoming schedules, track record, open questions and pending approvals all go into
+every agent's system prompt (lowest-priority sections are trimmed first when the context window is small).
+
+`when` for schedules: `in 20m`, `tomorrow 08:00`, `2026-12-01 09:00`, `every 2h`, `daily 08:30`, `weekdays 09:00`,
+`weekends 10:00`, `mon,wed,fri 18:00`, `weekly sun 10:00`, `monthly 1 09:00`. Reminders and check-ins also go to
+Telegram/WhatsApp when a channel is configured.
+
+### Trust
+
+Each tool call is classed as `read`, `local`, `shell`, `web`, `outbound` (acts for you outside this machine: sending,
+posting, invites, `git push`, uploads) or `irreversible` (payments, deletions, `rm -r`, `sudo`, installing third-party
+code). The mode decides which classes ask first:
+
+| Mode | Asks before |
+|---|---|
+| `cautious` | shell, web, outbound, irreversible |
+| `balanced` (default) | outbound, irreversible |
+| `autonomous` | irreversible |
+
+After `earn_after` (default 3) approvals in a row, an outbound tool stops asking; irreversible ones never earn
+their way out. Set any tool to `auto`, `ask` or `deny` in Partner → Trust, or by choosing **Always allow** on an
+approval card. MCP tools are classed by name (`send_*`, `post_*` → outbound; `delete_*`, `pay_*` → irreversible;
+`get_*`, `search_*` → read; anything else external → outbound). The terminal chat asks inline.
 
 ## Reading any file
 
@@ -136,9 +194,63 @@ before anything is written: paths that escape the folder, symlinks, `__MACOSX` j
 rejected, and frontmatter is validated. Each skill opens in a file manager to browse, edit, add, upload and delete
 files, and downloads as a `.zip` to share.
 
+## The agent extends itself
+
+Like Claude Code, Cadence can install and write its own skills and plugins, in two scopes:
+
+| Scope | Skills | Plugins | Applies to |
+|---|---|---|---|
+| `project` (default) | `<project>/.cadence/skills/` | `<project>/.cadence/plugins/` | that project only (plugin tools and hooks are not visible to other projects) |
+| `global` | `~/.cadence/skills/` | `~/.cadence/plugins/` | every project |
+
+Tools the agent has for its own skills and Python plugins: `create_skill`, `update_skill`, `delete_skill`, `install_skill` (GitHub folder, `.zip`/`.skill`
+URL, or a project path), `write_plugin`, `read_plugin`, `install_plugin` (`.py` URL, GitHub repo/folder, `.zip`, or a
+project path; optional pip `requirements`), `remove_plugin` and `list_extensions`. Changes apply immediately:
+skills are rescanned and plugins hot-reloaded, so a new tool can be used on the agent's very next step.
+
+Plugins are Python and run with the agent's privileges. The agent is told to install third-party code only when you
+ask or approve the source. Turn the feature off with `self_extend: false`, or stop loading project plugins with
+`project_plugins: false` (both in `config.yaml`; also settable in `settings.json`).
+
+## Marketplaces and Claude Code-style plugins
+
+Cadence reads the same plugin and marketplace formats as Claude Code, so existing plugins work.
+
+```bash
+cadence plugin marketplace-add anthropics/claude-code     # owner/repo, git URL, folder, or marketplace.json URL
+cadence plugin marketplace-list
+cadence plugin install commit-commands                    # or name@marketplace; --global for every project
+cadence plugin install owner/repo                         # straight from a repo, .zip/.plugin URL or folder, no marketplace
+cadence plugin list | enable | disable | uninstall | update <name>
+```
+
+The agent can do all of this itself (`marketplace_add`, `marketplace_list`, `install_marketplace_plugin`,
+`manage_marketplace_plugin`, `marketplace_update`, `marketplace_remove`, `run_command`), in `project` or `global` scope.
+
+| Plugin component | How it is used |
+|---|---|
+| `.claude-plugin/plugin.json` | name, version, description and custom component paths (kept inside the plugin folder) |
+| `skills/` | added to the skill search path |
+| `commands/*.md` | slash commands: type `/plugin:command args` in the web chat, CLI or Telegram/WhatsApp (`$ARGUMENTS`, `$1`…; `!`shell`` snippets run in the sandbox first) |
+| `agents/*.md` | subagents: `spawn_subagent` with `agent=<name>`; the `tools:` list restricts what they can use |
+| `hooks/hooks.json` | `PreToolUse`, `PostToolUse`, `UserPromptSubmit`, `SessionStart`, `Stop` (matchers like `Write\|Edit` and tool names are mapped; scripts get Claude-style JSON on stdin and `${CLAUDE_PLUGIN_ROOT}`) |
+| `.mcp.json` | stdio MCP servers, started and stopped with the plugin |
+
+Marketplace entries can use a relative path, `github`, `url` and `git-subdir` sources, and may define a plugin inline
+(`strict: false`). Not supported (shown as warnings): http/sse MCP servers, output styles, LSP servers, other hook events
+and `npm` sources. Slash commands that only ran in Claude Code's own UI (like `/plugin`) don't exist.
+State: `~/.cadence/marketplaces.json`, `cc-plugins.json` (global) and `<project>/.cadence/cc-plugins.json`.
+Plugin hooks, scripts and MCP servers run code, so install only plugins you trust.
+
 ## Command line
 
 ```bash
+cadence profile | profile add "preferences: short answers" | profile confirm|forget <id>
+cadence profile questions | profile answer <id> "..."
+cadence schedule | schedule add "Send the invoice" --when "monthly 1 09:00" [--do task --prompt "..."] | schedule remove <id>
+cadence checkin [--now]                      # the latest check-in, or write one now
+cadence approvals | approvals approve|deny <id> [--always]
+cadence growth                               # the track record
 cadence goals add "Ship v1 of the billing API" --success "POST /v1/invoices works" --success "docs/api.md exists"
 cadence goals | goals show <id> | goals pause|resume|archive <id>
 cadence tasks add "fix the flaky auth test" --verify "pytest -q tests/test_auth.py"
@@ -148,7 +260,7 @@ cadence inspect tools                        # also: skills | mcp | plugins | ho
 ```
 
 In terminal chat: `/task`, `/goal`, `/goals`, `/tasks`, `/ideas`, `/approve <id>`, `/image <path>`,
-`/memory <query>`, `/help` for the rest.
+`/memory <query>`, `/me`, `/schedule`, `/growth`, `/help` for the rest.
 
 ## Configuration
 
@@ -169,6 +281,16 @@ Secrets in config files can be written as `$ENV_NAME` and are read from the envi
 | `~/.cadence/state/` | projects, goals, tasks, ideas, canvas, chat sessions, memory, browser profiles |
 | `~/.cadence/skills/`, `~/.cadence/plugins/` | skills and plugins for all projects |
 | `<project>/.cadence/` | that project's skills, plugins, config and chat attachments (add it to the project's `.gitignore`) |
+| `~/.cadence/home/` | the Home space's folder (`home_dir` to move it) |
+
+Partnership settings (`config.yaml` or Partner → Trust):
+
+```yaml
+trust: {mode: balanced, earn_after: 3, tools: {mcp__gmail__send_message: ask}}
+checkin: {enabled: true, when: "daily 08:30"}
+learn_environment: true
+home_dir: ""          # empty = ~/.cadence/home
+```
 
 ## Migrating from Kestrel
 
@@ -210,11 +332,18 @@ cli.py / ui.py · web/ (server, work, extensions, files) ──► runtime.py �
    mcp_host.py · plugins.py (global tools) ─────────────────┘
 autonomy.py (daemon) ──► tasks.py (act → verify → reflect) ◄── goals.py (planner) · ideas.py (inbox)
 memory.py (hybrid vector search) · documents.py (any file → text) · vision.py · store.py · migrate.py
+partner.py (prompt context, tools, check-ins) ─ profile.py · environment.py · schedule.py · growth.py · trust.py
 channels/ (Telegram, WhatsApp) ──► agents
 ```
 
 - **Agent loop** (`agent.py`): streaming tool use, steering, interrupts that keep context valid, subagents,
-  a per-turn step limit.
+  a per-turn step limit. The runtime gives every agent `context` (the partner sections of its prompt) and a
+  `gate` (the trust check before each tool call, after `pre_tool` hooks).
+- **Partnership** (`partner.py`, `profile.py`, `environment.py`, `schedule.py`, `growth.py`, `trust.py`): see
+  [The partnership](#the-partnership). The daemon fires due schedules on every tick (even while paused) and,
+  on its heartbeat, refreshes the environment survey and turns struggling areas into growth ideas. Finished
+  tasks update the track record before the reflection pass, which also files profile facts, environment notes
+  and questions.
 - **Compaction** (`context.py`): at 70% of the context window the small model runs three escalating stages:
   truncate old tool output, distill large outputs, fold the oldest turns into a rolling summary. Tool
   call/result pairs are never split, and a deterministic summary takes over if the small model is down.
@@ -223,7 +352,7 @@ channels/ (Telegram, WhatsApp) ──► agents
 - **Goals** (`goals.py`): the planner reads the goal, its journal, finished tasks, lessons and the project
   tree. It assesses progress, queues tasks, asks the user (which pauses the goal) or declares the goal
   achieved. A per-goal daily budget (`goal_daily_tasks`) caps model spend.
-- **Daemon** (`autonomy.py`): runs pending tasks in parallel, plans active goals one at a time, and on its
+- **Daemon** (`autonomy.py`): fires due schedules, runs pending tasks in parallel, plans active goals one at a time, and on its
   heartbeat (`24h / reflection_cycles`, when idle) fills the idea inbox and consolidates lessons. It skips
   archived projects and re-queues tasks interrupted by a crash.
 - **Projects and tools** (`projects.py`, `runtime.py`): tool registries are layered (agent → project → global)
@@ -249,7 +378,7 @@ channels/ (Telegram, WhatsApp) ──► agents
 
 ```bash
 pip install -e ".[dev]"
-pytest -q                       # 87 tests
+pytest -q                       # 165 tests
 cd web && npm install && npm run dev     # hot-reloading UI against a running `cadence web`
 cd web && npm run build                  # writes the production UI to src/cadence/web/static/
 ```
@@ -257,18 +386,23 @@ cd web && npm run build                  # writes the production UI to src/caden
 > **Running tests in this sandbox.** The workspace is the only location that persists between shells, and nothing outside it (including `$HOME`, `/tmp`, and on-PATH dirs) survives across calls — so bare `pytest` isn't available here. Use the bundled venv instead:
 >
 > ```bash
-> .venv311/bin/python -m pytest tests/test_ideas.py -q   # or: ./pytest ... (a persistent wrapper in this repo)
+> .venv/bin/python -m pytest tests/test_ideas.py -q
 > ```
 
 The tests cover the agent loop, compaction, tasks, goals and the planner, ideas, projects and archiving, the
 daemon, MCP (including hot add/remove), vector memory (local and Qdrant), hooks, plugins (live reload),
 skills, settings, the sandbox, Telegram, WhatsApp, the web API and WebSocket, files, canvas, any-file
-extraction, skill installing and skill tools (including scripts inside bwrap), the Kestrel migration and the
-shared browser (in real Chrome). Tests never touch your real
+extraction, skill installing and skill tools (including scripts inside bwrap), the Kestrel migration, the
+shared browser (in real Chrome), and the partnership layer (profile, environment, schedules, check-ins, growth,
+trust and approvals). Tests never touch your real
 `~/.cadence`.
 
 ## Limits
 
+- Trust classification of MCP tools is by name; a server with unusual tool names may be classed too strictly
+  (it asks) or, for names that look like reads, too loosely. Set per-tool rules for anything that matters.
+- Messaging channels get reminders and check-ins, but not approval requests: approve in the web app or with
+  `cadence approvals`. Background work keeps going meanwhile and resumes the task once you approve.
 - `bash` is unsandboxed unless `sandbox.mode` is set; file tools are always confined to the project.
 - The `bwrap` sandbox hides `$HOME`, so tools installed there (pyenv, nvm, cargo) need `ro_binds`.
 - Snap-packaged Docker cannot mount projects under `/tmp`; use a project under `$HOME`, or `bwrap`.

@@ -52,6 +52,8 @@ def routes(r: web.RouteTableDef, rt: "Runtime", hub: "Hub") -> None:
         d = asdict(p)
         d["exists"] = p.root.is_dir()
         d["default"] = p.id == rt.default_project.id
+        d["is_home"] = p.is_home
+        d["is_code"] = p.is_code
         d["counts"] = {
             "goals": sum(1 for g in rt.goals.all() if norm(g.project) == p.id and g.status == "active"),
             "tasks": sum(1 for t in rt.tasks.all() if norm(t.project) == p.id and t.status in OPEN),
@@ -99,8 +101,10 @@ def routes(r: web.RouteTableDef, rt: "Runtime", hub: "Hub") -> None:
         if existing := rt.projects.by_path(path):
             raise web.HTTPConflict(text=f"{path} is already the project '{existing.name}'")
         name = str(data.get("name", "")).strip()[:60] or await suggest_name(rt.router.small, path)
+        kind = str(data.get("kind", "") or "")
         p = rt.projects.add(Project(name=name, path=str(path), description=str(data.get("description", "")),
-                                    instructions=str(data.get("instructions", "")), color=str(data.get("color", ""))))
+                                    instructions=str(data.get("instructions", "")), color=str(data.get("color", "")),
+                                    kind=kind if kind in ("code", "general") else ""))
         await changed("projects")
         return web.json_response(project_dict(p))
 
@@ -113,6 +117,13 @@ def routes(r: web.RouteTableDef, rt: "Runtime", hub: "Hub") -> None:
         changes: dict[str, Any] = {k: str(data[k]) for k in ("name", "description", "instructions", "color") if k in data}
         if "name" in changes and not changes["name"].strip():
             raise web.HTTPBadRequest(text="name cannot be empty")
+        if "kind" in data:
+            kind = str(data["kind"] or "")
+            if p.is_home or kind not in ("", "code", "general"):
+                raise web.HTTPBadRequest(text="kind must be code, general or empty (detect); Home stays Home")
+            changes["kind"] = kind
+        if "path" in data and str(data["path"]) != p.path and p.is_home:
+            raise web.HTTPBadRequest(text="move Home from Settings → Partner (home folder)")
         if "path" in data and str(data["path"]) != p.path:
             if any(s.running and s.agent.project == p.id for s in hub.sessions.values()):
                 raise web.HTTPConflict(text="stop the project's running chats before moving it")
@@ -123,8 +134,8 @@ def routes(r: web.RouteTableDef, rt: "Runtime", hub: "Hub") -> None:
             for sid in [sid for sid, s in hub.sessions.items() if s.agent.project == p.id]:
                 hub.sessions.pop(sid)  # reload with tools bound to the new directory
         if "archived" in data:
-            if data["archived"] and p.id == rt.default_project.id:
-                raise web.HTTPConflict(text="the launch folder is the default project and cannot be archived")
+            if data["archived"] and (p.id == rt.default_project.id or p.is_home):
+                raise web.HTTPConflict(text="Home and the launch folder cannot be archived")
             changes["archived"] = bool(data["archived"])
             if changes["archived"]:
                 for t in rt.tasks.all():  # stop work in progress; queued tasks stay queued for when it returns
@@ -140,8 +151,8 @@ def routes(r: web.RouteTableDef, rt: "Runtime", hub: "Hub") -> None:
         p = rt.projects.get(req.match_info["pid"])
         if not p:
             raise web.HTTPNotFound(text="no such project")
-        if p.id == rt.default_project.id:
-            raise web.HTTPConflict(text="the launch workspace is the default project and cannot be removed")
+        if p.id == rt.default_project.id or p.is_home:
+            raise web.HTTPConflict(text="Home and the launch workspace cannot be removed")
         rt.projects.delete(p.id)  # the directory and its files are left alone
         await rt.browser.get(p.id).close()
         await changed("projects")

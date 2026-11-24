@@ -1,19 +1,25 @@
 import clsx from "clsx";
-import { ArrowDown, CheckCircle2, Circle, CircleDot, Globe, ListChecks, NotebookPen, Sparkles, Wrench, X } from "lucide-react";
+import { ArrowDown, BellRing, CalendarClock, CheckCircle2, Circle, CircleDot, Globe, HeartHandshake, ListChecks, NotebookPen, Sparkles, ThumbsDown, ThumbsUp, Wrench, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { BrowserPanel } from "../components/BrowserPanel";
 import { CanvasPanel } from "../components/CanvasPanel";
 import { Composer } from "../components/Composer";
 import { MessageItem } from "../components/Messages";
-import { ContextMeter, Dot, Spinner } from "../components/ui";
-import type { Status } from "../lib/api";
+import { act, ContextMeter, Dot, Spinner } from "../components/ui";
+import { api, type Status } from "../lib/api";
 import { useStore, type Attachment, type DockTab } from "../lib/store";
 
-const STARTERS = [
+const CODE_STARTERS = [
   { icon: Wrench, text: "Run the test suite and fix anything that fails" },
   { icon: NotebookPen, text: "Write a design doc for this project on the canvas" },
   { icon: Globe, text: "Open the docs for the main library we use and summarize what changed recently" },
   { icon: Sparkles, text: "Explain how this codebase is structured" },
+];
+const LIFE_STARTERS = [
+  { icon: HeartHandshake, text: "Get to know me: ask me a few questions so you can help me better" },
+  { icon: CalendarClock, text: "Every weekday at 8:30, give me a short plan for the day" },
+  { icon: Globe, text: "Research something I'm curious about and put a summary on the canvas" },
+  { icon: BellRing, text: "Remind me in 2 hours to take a break" },
 ];
 
 const DOCK: { id: DockTab; label: string; icon: typeof Globe }[] = [
@@ -129,6 +135,7 @@ export function ChatView({ sid, status, onNew }: { sid: string | null; status: S
               {items.map((it, i) => (
                 <MessageItem key={i} item={it} />
               ))}
+              {!running && sid && items[items.length - 1]?.kind === "assistant" && <Feedback key={items.length} sid={sid} />}
               {waiting && (
                 <div className="flex items-center gap-2 text-sm text-faint">
                   <Spinner className="text-brand" /> {status?.models.big.name ?? "model"} is thinking…
@@ -225,18 +232,48 @@ function Row({ k, v, ok, warn }: { k: string; v: string; ok?: boolean; warn?: bo
   );
 }
 
+/** Thumbs up/down on the latest reply: it counts toward Cadence's track record and is remembered. */
+function Feedback({ sid }: { sid: string }) {
+  const [sent, setSent] = useState<null | boolean>(null);
+  const [asking, setAsking] = useState(false);
+  const [note, setNote] = useState("");
+  const send = async (good: boolean, text = "") => {
+    const r = await act(() => api.feedback({ session: sid, good, note: text }), good ? "Thanks, noted" : "Noted. Cadence will learn from this");
+    if (r) { setSent(good); setAsking(false); }
+  };
+  if (sent !== null) return <div className="-mt-2 text-[11px] text-faint">{sent ? "You liked this" : "Feedback noted"}</div>;
+  return (
+    <div className="-mt-2 flex flex-wrap items-center gap-1 text-faint">
+      <button className="rounded p-1 hover:bg-raised hover:text-ok" title="Good: more like this" onClick={() => void send(true)}><ThumbsUp size={13} /></button>
+      <button className="rounded p-1 hover:bg-raised hover:text-bad" title="Not good: tell Cadence what to do differently" onClick={() => setAsking((a) => !a)}><ThumbsDown size={13} /></button>
+      {asking && (
+        <form className="flex flex-1 gap-1.5" onSubmit={(e) => { e.preventDefault(); void send(false, note); }}>
+          <input className="input h-7 flex-1 py-0 text-[12.5px]" autoFocus placeholder="What should it do differently next time? (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <button className="btn-outline h-7 px-2 text-[12px]">Send</button>
+        </form>
+      )}
+    </div>
+  );
+}
+
 function Welcome({ status, onPick }: { status: Status | null; onPick: (t: string) => void }) {
+  const { current } = useStore();
+  const code = !!current?.is_code;
+  const starters = code ? CODE_STARTERS : LIFE_STARTERS;
+  const where = <span className="font-mono text-ink">{status?.workspace.replace(/^\/home\/[^/]+/, "~") ?? "your project"}</span>;
   return (
     <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center px-6 py-12">
       <Logo className="mb-3 h-[140px] w-[140px]" />
       <div className="wordmark mb-4 text-3xl font-bold tracking-[0.18em]">CADENCE</div>
-      <h2 className="text-xl font-semibold tracking-tight">What should we build?</h2>
+      <h2 className="text-xl font-semibold tracking-tight">{code ? "What should we build?" : current?.is_home ? "What can I take off your plate?" : `What's next for ${current?.name ?? "this project"}?`}</h2>
       <p className="mt-2 text-center text-sm text-muted">
-        CADENCE reads, edits and runs code in <span className="font-mono text-ink">{status?.workspace.replace(/^\/home\/[^/]+/, "~") ?? "your project"}</span>.
+        {code
+          ? <>CADENCE reads, edits and runs code in {where}. </>
+          : <>Your assistant for things that take days, not minutes. It remembers what it learns about you, keeps time, and gets better as you work together. Files live in {where}. </>}
         Steer it mid-task, interrupt with Esc, drop in a screenshot, or work together on the canvas and in the browser.
       </p>
       <div className="mt-8 grid w-full gap-2 sm:grid-cols-2">
-        {STARTERS.map(({ icon: Icon, text }) => (
+        {starters.map(({ icon: Icon, text }) => (
           <button key={text} onClick={() => onPick(text)} className="card flex items-start gap-3 p-3.5 text-left text-sm text-muted transition hover:border-faint hover:text-ink">
             <Icon size={16} className="mt-0.5 shrink-0 text-brand" />
             {text}

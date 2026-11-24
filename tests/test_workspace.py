@@ -434,7 +434,7 @@ async def test_reflection_files_memories_and_goal_ideas(cfg, make_router):
     router = make_router(small_script=[Completion(content=reply)])
     mem, ideas, tasks = MemoryStore(cfg.state_dir / "m.jsonl"), IdeaStore(cfg.state_dir / "i.json"), TaskStore(cfg.state_dir / "t.json")
     done = await reflect(router, mem, ideas, tasks, project="p", log_text="USER: fix the tests\n" * 10)
-    assert done == {"memories": 1, "ideas": 1}
+    assert done == {"memories": 1, "ideas": 1, "learned": 0, "questions": 0}
     assert mem.recent(5)[0].text.startswith("Run pytest") and ideas.list(project="p")[0].size == "goal"
 
 

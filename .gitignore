@@ -15,3 +15,4 @@ web/*.tsbuildinfo
 .kestrel/
 *.log
 .venv311/
+.cadence/

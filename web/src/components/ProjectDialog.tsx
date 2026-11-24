@@ -15,6 +15,7 @@ export function ProjectDialog({ open, onClose, project }: { open: boolean; onClo
   const [description, setDescription] = useState("");
   const [instructions, setInstructions] = useState("");
   const [color, setColor] = useState(COLORS[0]);
+  const [kind, setKind] = useState<"" | "code" | "general">("");
   const [create, setCreate] = useState(false);
   const [naming, setNaming] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -27,6 +28,7 @@ export function ProjectDialog({ open, onClose, project }: { open: boolean; onClo
     setName(project?.name ?? "");
     setDescription(project?.description ?? "");
     setInstructions(project?.instructions ?? "");
+    setKind(project?.kind === "code" || project?.kind === "general" ? project.kind : "");
     setColor(project?.color || COLORS[Math.floor(Math.random() * COLORS.length)]);
     setCreate(false);
     setError("");
@@ -49,7 +51,7 @@ export function ProjectDialog({ open, onClose, project }: { open: boolean; onClo
     setSaving(true);
     setError("");
     try {
-      const body = { path: path.trim(), name: name.trim(), description, instructions, color, create };
+      const body = { path: path.trim(), name: name.trim(), description, instructions, color, create, ...(project?.is_home ? {} : { kind }) };
       const p = editing ? await api.editProject(project!.id, body) : await api.addProject(body);
       await store.refreshProjects();
       if (!editing) store.setProject(p.id);
@@ -72,8 +74,8 @@ export function ProjectDialog({ open, onClose, project }: { open: boolean; onClo
   return (
     <Modal open={open} onClose={onClose} title={editing ? "Edit project" : <span className="flex items-center gap-2"><FolderPlus size={16} className="text-brand" /> New project</span>}
       footer={<>
-        {editing && !project!.default && <ConfirmButton onConfirm={remove} label="Remove project" icon={false} />}
-        {editing && !project!.default && (
+        {editing && !project!.default && !project!.is_home && <ConfirmButton onConfirm={remove} label="Remove project" icon={false} />}
+        {editing && !project!.default && !project!.is_home && (
           <button className="btn-ghost mr-auto" onClick={async () => {
             if (await act(() => api.editProject(project!.id, { archived: !project!.archived }), project!.archived ? "Project restored" : "Project archived")) {
               await store.refreshProjects();
@@ -85,9 +87,9 @@ export function ProjectDialog({ open, onClose, project }: { open: boolean; onClo
         <button onClick={onClose} className="btn-ghost">Cancel</button>
         <button onClick={save} disabled={!path.trim() || saving} className="btn-primary"><Busy on={saving}>{editing ? "Save" : "Create project"}</Busy></button>
       </>}>
-      <Field label="Folder" hint="The agent's file tools, shell and sandbox are confined to this directory.">
+      <Field label="Folder" hint={project?.is_home ? "Home is your general space. Move its folder in Partner → Trust." : "The agent's file tools, shell and sandbox are confined to this directory."}>
         <div className="flex gap-2">
-        <input className="input font-mono text-[13px]" value={path} onChange={(e) => setPath(e.target.value)} onBlur={() => !editing && !name && suggest()}
+        <input className="input font-mono text-[13px]" value={path} disabled={!!project?.is_home} onChange={(e) => setPath(e.target.value)} onBlur={() => !editing && !name && suggest()}
           placeholder="~/code/my-app" autoFocus={!editing} />
           <button className="btn-outline shrink-0" onClick={() => setPicking(true)}><FolderOpen size={14} /> Browse</button>
         </div>
@@ -107,6 +109,15 @@ export function ProjectDialog({ open, onClose, project }: { open: boolean; onClo
           </button>
         </div>
       </Field>
+      {!project?.is_home && (
+        <Field label="Kind" hint="Code projects get coding guidance (inspect before editing, verify with tests). Detected from the folder unless you choose.">
+          <select className="input" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+            <option value="">Detect from the folder</option>
+            <option value="code">Code</option>
+            <option value="general">General (documents, research, life admin…)</option>
+          </select>
+        </Field>
+      )}
       <Field label="Description">
         <input className="input" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="One line on what this project is" />
       </Field>

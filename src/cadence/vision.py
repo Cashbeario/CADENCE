@@ -12,7 +12,7 @@ MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 
 DESCRIBE_SYSTEM = (
-    "You are the eyes of a coding agent. Describe the image precisely and factually: visible text (verbatim), "
+    "You are the eyes of a personal assistant. Describe the image precisely and factually: visible text (verbatim), "
     "UI elements and their state, errors, layout, diagrams and data. Answer the question if one is given. No speculation."
 )
 

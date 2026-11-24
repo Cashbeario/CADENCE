@@ -4,8 +4,10 @@
 * Tasks: up to `max_parallel_goals` pending tasks run as independent asyncio tasks.
 * Goals: every active long-horizon goal with nothing queued is handed to the planner, which assesses
   progress and queues its next tasks. A finished task triggers an immediate re-plan of its goal.
-* Heartbeat: every `24h / reflection_cycles`, when idle, it runs an idea cycle (fills the idea inbox)
-  and an improvement cycle (consolidates lessons).
+* Schedules: on every tick (≈30 s) due reminders, scheduled tasks and check-ins fire, even while paused
+  (pausing stops background work, not the user's own reminders; scheduled tasks still wait in the queue).
+* Heartbeat: every `24h / reflection_cycles`, when idle, it runs an idea cycle (fills the idea inbox),
+  an improvement cycle (consolidates lessons) and the growth extras (environment survey, growth ideas).
 """
 
 from __future__ import annotations
@@ -31,7 +33,8 @@ class Daemon:
     def __init__(self, cfg: Config, runner: TaskRunner, store: TaskStore, notify: Notify | None = None,
                  event_sink: Callable[[str, Event], Awaitable[None]] | None = None, *,
                  planner: Planner | None = None, workspace_for: Callable[[str], Any] | None = None,
-                 ideate: Callable[[], Awaitable[int]] | None = None, archived: Callable[[], set[str]] | None = None):
+                 ideate: Callable[[], Awaitable[int]] | None = None, archived: Callable[[], set[str]] | None = None,
+                 schedules: Callable[[], Awaitable[int]] | None = None, extras: Callable[[], Awaitable[int]] | None = None):
         self.cfg, self.runner, self.store = cfg, runner, store
         self.notify = notify
         self.event_sink = event_sink
@@ -39,6 +42,8 @@ class Daemon:
         self.workspace_for = workspace_for or (lambda _pid: cfg.workspace)
         self.ideate = ideate
         self.archived = archived or set  # project ids the daemon must leave alone
+        self.schedules = schedules
+        self.extras = extras
         self.paused = False
         self.user_turns = 0              # chat turns in flight: a live user directive outranks background work
         self._force: set[str] = set()    # goals the user asked to plan right now
@@ -112,6 +117,11 @@ class Daemon:
         while not self._stop.is_set():
             self._roll_day()
             self._reap()
+            if self.schedules:
+                try:
+                    await self.schedules()
+                except Exception:  # noqa: BLE001 — never let a schedule stop the daemon
+                    log.exception("schedules failed")
             if not self.paused:
                 self._launch_ready()
                 self._advance_goals()
@@ -215,6 +225,11 @@ class Daemon:
         self._save_state()
         added = await self.ideate() if self.ideate else 0
         learned = await self.runner.consolidate_lessons()
+        if self.extras:
+            try:
+                added += await self.extras()
+            except Exception:  # noqa: BLE001
+                log.exception("heartbeat extras failed")
         await self.runner.hooks.emit("heartbeat", {"cycle": self.cycles_today, "ideas": added, "lessons": learned})
         await self._say("cycle", f"cycle {self.cycles_today}/{self.cfg.reflection_cycles}: {added} idea(s), {learned} lesson(s) consolidated")
         if added and self.cfg.auto_approve_ideas:

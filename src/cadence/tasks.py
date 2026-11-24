@@ -1,4 +1,4 @@
-"""Tasks: concrete, verifiable units of work, and the loop that runs them.
+"""Tasks: concrete, verifiable units of work (code, research, paperwork, errands…), and the loop that runs them.
 
 A task runs as:  act → verify (objective command, if any) → reflect (big model) → done | retry | blocked.
 Lessons from every reflection are written to procedural memory; outcomes to episodic memory.
@@ -37,7 +37,7 @@ class Task:
     acceptance: list[str] = field(default_factory=list)
     verify_command: str = ""
     status: str = "pending"
-    source: str = "user"  # user | auto | planner | idea
+    source: str = "user"  # user | auto | planner | idea | schedule
     project: str = ""     # project id; "" = the default workspace
     goal: str = ""        # id of the long-horizon goal this task advances
     context: str = ""     # background handed to the agent (e.g. the goal's vision)
@@ -98,10 +98,13 @@ def _jaccard(a: str, b: str) -> float:
 
 
 REFLECT_SYSTEM = (
-    "You are the reflection stage of an autonomous coding agent. Judge strictly from the evidence given. "
-    'Reply with ONLY JSON: {"verdict":"done|retry|blocked","critique":"...","next_steps":["..."],"lessons":["..."]}. '
-    "verdict=done only if every acceptance criterion is demonstrably met. blocked = needs a human or missing access. "
-    "lessons = short, reusable, imperative rules worth remembering."
+    "You are the reflection stage of Cadence, an autonomous personal assistant. Judge strictly from the evidence given. "
+    'Reply with ONLY JSON: {"verdict":"done|retry|blocked","critique":"...","next_steps":["..."],"lessons":["..."],'
+    '"areas":["..."]}. '
+    "verdict=done only if every acceptance criterion is demonstrably met. blocked = needs the user, their approval or "
+    "missing access. lessons = short, reusable, imperative rules worth remembering. areas = 1-3 short lowercase labels "
+    "for the kind of ability the task exercised (e.g. \"email triage\", \"travel planning\", \"python testing\", "
+    "\"budgeting\"), so the assistant can track what it is getting better at."
 )
 
 EventSink = Callable[[str, Event], Awaitable[None]]
@@ -124,6 +127,7 @@ class TaskRunner:
     async def run(self, task: Task, sink: EventSink | None = None) -> Task:
         self.store.update(task, status="active", started=task.started or time.time())
         agent = self.agent_factory(f"task-{task.id}", task.project) if task.project else self.agent_factory(f"task-{task.id}")
+        agent.task_id = task.id
         self.agents[task.id] = agent
         self.store.update(task, session=agent.session_id)
         prompt = self._initial_prompt(task)
@@ -232,6 +236,8 @@ class TaskRunner:
             "critique": str(reflection.get("critique", "")),
             "next_steps": [str(s) for s in reflection.get("next_steps", []) if s][:6],
             "lessons": [str(s) for s in reflection.get("lessons", []) if s][:4],
+            "areas": [str(s).strip().lower()[:40] for s in reflection.get("areas", []) if str(s).strip()][:3]
+            if isinstance(reflection.get("areas"), list) else [],
         }
 
     async def consolidate_lessons(self) -> int:
@@ -242,7 +248,7 @@ class TaskRunner:
         text = "\n".join(f"- {r['verdict']}: {r['critique']}" for r in recent)
         try:
             comp = await self.router.small.complete(
-                [{"role": "system", "content": "Extract up to 3 short, reusable, imperative engineering rules from these critiques. One per line, no numbering."},
+                [{"role": "system", "content": "Extract up to 3 short, reusable, imperative rules for doing this kind of work better, from these critiques. One per line, no numbering."},
                  {"role": "user", "content": text}], max_tokens=300, temperature=0.1)
         except LLMError:
             return 0

@@ -255,6 +255,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         case "changed":
         case "ideas":
         case "memory":
+        case "approval":
+        case "checkin":
           dispatch({ t: "tick" });
           if (m.kind === "changed" && m.what === "projects") refreshProjects().catch(() => undefined);
           break;

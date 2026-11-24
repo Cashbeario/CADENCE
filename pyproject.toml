@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cadence-agent"
 version = "0.4.0"
-description = "Cadence: async, autonomous, local-first coder agent: projects, long-horizon goals, canvas, shared browser, MCP, skills, plugins and a web UI."
+description = "Cadence: a local-first personal assistant and long-term partner: long-running goals and tasks, schedules and check-ins, a model of you and your environment, earned autonomy, and skills that grow, with a web UI."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

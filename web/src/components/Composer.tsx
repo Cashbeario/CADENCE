@@ -177,7 +177,9 @@ export function Composer({
           onKeyDown={onKeyDown}
           onPaste={onPaste}
           rows={1}
-          placeholder={running ? "Steer: e.g. “skip the tests for now, focus on the parser”" : "Ask CADENCE to build, fix, or explain something…"}
+          placeholder={running
+            ? (store.current?.is_code ? "Steer: e.g. “skip the tests for now, focus on the parser”" : "Steer: e.g. “only look at flights after 6pm”")
+            : (store.current?.is_code ? "Ask CADENCE to build, fix, or explain something…" : "Ask CADENCE anything: plan it, research it, remind you, get it done…")}
           className="block max-h-60 w-full resize-none bg-transparent px-4 pb-1 pt-3 text-[14.5px] leading-relaxed placeholder:text-faint focus:outline-none"
           disabled={disabled}
         />

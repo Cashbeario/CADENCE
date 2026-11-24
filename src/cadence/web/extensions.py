@@ -97,6 +97,9 @@ def routes(r: web.RouteTableDef, rt: "Runtime", hub: "Hub") -> None:
                                                       "goal_daily_tasks", "max_reflections_per_goal")},
             "providers": [{"name": p.name, "kind": p.kind, "url": p.url, "has_key": bool(p.api_key)} for p in cfg.providers],
             "browser": {"enabled": True, "headless": True, "executable": "", **cfg.browser},
+            "trust": {"mode": "balanced", "earn_after": 3, "tools": {}, **cfg.trust},
+            "checkin": {"enabled": True, "when": "daily 08:30", **cfg.checkin},
+            "partner": {"home_dir": cfg.home_dir, "home_space": str(cfg.home_space), "learn_environment": cfg.learn_environment},
             "ui": read_settings(cfg).get("ui", {}),
             "locked": {path: env for env, path in ENV_LOCKS.items() if os.environ.get(env)},
             "restart_required": sorted(rt.restart_required),
@@ -157,6 +160,38 @@ def routes(r: web.RouteTableDef, rt: "Runtime", hub: "Hub") -> None:
             patch["providers"] = provs
         if "browser" in data:
             patch["browser"] = dict(data["browser"] or {})
+        if "trust" in data:
+            from ..trust import CHOICES, MODES as TRUST_MODES
+
+            t = dict(data["trust"] or {})
+            if "mode" in t and t["mode"] not in TRUST_MODES:
+                raise web.HTTPBadRequest(text=f"trust.mode must be one of {', '.join(TRUST_MODES)}")
+            if "earn_after" in t:
+                t["earn_after"] = max(1, int(t["earn_after"]))
+            if "tools" in t:
+                t["tools"] = {str(k): v for k, v in (t["tools"] or {}).items() if v in CHOICES}
+            patch["trust"] = t
+        if "checkin" in data:
+            from ..schedule import ScheduleError, parse
+
+            c = dict(data["checkin"] or {})
+            if c.get("when"):
+                try:
+                    parse(str(c["when"]))
+                except ScheduleError as exc:
+                    raise web.HTTPBadRequest(text=str(exc)) from None
+            patch["checkin"] = {k: v for k, v in c.items() if k in ("enabled", "when")}
+        for k, v in (data.get("partner") or {}).items():
+            if k == "learn_environment":
+                patch[k] = bool(v)
+            elif k == "home_dir":
+                from ..projects import ProjectError, check_path
+
+                raw = str(v or "").strip()
+                try:
+                    patch[k] = str(check_path(raw, create=True)) if raw else ""
+                except ProjectError as exc:
+                    raise web.HTTPBadRequest(text=str(exc)) from None
         restart = await rt.apply_settings(patch) if patch else set(rt.restart_required)
         if "ui" in data:  # UI preferences: stored, never applied to the agent
             from ..config import write_settings
@@ -416,7 +451,7 @@ def routes(r: web.RouteTableDef, rt: "Runtime", hub: "Hub") -> None:
             total += len(data)
             if total > MAX_UPLOAD_BYTES:
                 raise web.HTTPRequestEntityTooLarge(max_size=MAX_UPLOAD_BYTES, actual_size=total)
-            if part.filename.lower().endswith((".zip", ".skill")):
+            if part.filename.lower().endswith((".zip", ".skill", ".plugin")):
                 files.update(read_zip(data))
             elif (rel := _safe_rel(part.filename)) is not None:
                 files[rel] = data
@@ -436,7 +471,7 @@ def routes(r: web.RouteTableDef, rt: "Runtime", hub: "Hub") -> None:
         base.mkdir(parents=True, exist_ok=True)
         try:
             if src.startswith(("http://", "https://")):
-                gh = github_zip_url(src) if "github.com/" in src and not src.endswith((".zip", ".skill")) else None
+                gh = github_zip_url(src) if "github.com/" in src and not src.endswith((".zip", ".skill", ".plugin")) else None
                 url = gh[0] if gh else src
                 async with httpx.AsyncClient(timeout=60, follow_redirects=True) as client:
                     resp = await client.get(url)
@@ -444,13 +479,13 @@ def routes(r: web.RouteTableDef, rt: "Runtime", hub: "Hub") -> None:
                 content = resp.content
                 if len(content) > MAX_UPLOAD_BYTES:
                     raise web.HTTPBadRequest(text="download too large to be a skill")
-                if gh or url.lower().endswith((".zip", ".skill")) or content[:2] == b"PK":
+                if gh or url.lower().endswith((".zip", ".skill", ".plugin")) or content[:2] == b"PK":
                     files = subtree(read_zip(content), gh[1]) if gh else read_zip(content)
                 else:
                     files = {Path("SKILL.md"): content}
             else:
                 path = Path(src).expanduser()
-                if path.is_file() and path.suffix.lower() in (".zip", ".skill"):
+                if path.is_file() and path.suffix.lower() in (".zip", ".skill", ".plugin"):
                     files = read_zip(path.read_bytes())
                 else:
                     folder = path.parent if path.is_file() and path.name == "SKILL.md" else path

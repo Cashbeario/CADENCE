@@ -7,11 +7,13 @@ tests) can render or record the same stream.
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import json
+import logging
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, AsyncIterator
+from typing import Any, AsyncIterator, Awaitable, Callable
 
 from .config import Config
 from .hooks import Hooks
@@ -24,21 +26,37 @@ from .vision import ImageError, user_content
 
 MAX_SUBAGENT_DEPTH = 2
 
-SYSTEM_PROMPT = """You are Cadence, an autonomous coding agent working inside a local workspace.
+# (agent, tool name, arguments, Tool or None) → None to allow, or the refusal the model sees instead of a result
+Gate = Callable[["Agent", str, dict[str, Any], "Tool | None"], Awaitable[str | None]]
+
+
+def _today() -> str:
+    """Date and hour only, so the prompt prefix stays stable (and cacheable) for an hour at a time."""
+    now = dt.datetime.now().astimezone()
+    return f"{now:%A %Y-%m-%d}, around {now:%H}:00 {now.tzname() or ''}".strip()
+
+SYSTEM_PROMPT = """You are Cadence, a personal assistant and long-term partner to the user. You run on their own machine, remember what you learn, and work on things over days and weeks, not just single requests. You grow: every task teaches you something about the user, their world and how to do the work well.
 
 ## How you work
-- Understand the goal, inspect the code before changing it, make focused edits, then VERIFY by running tests/linters/commands. Never claim success without evidence from a tool result.
-- Keep a task list with `todo_write` for any work with 3+ steps; update it as you go.
-- Prefer `grep`/`list_files`/`read_file` over guessing. Read before you edit. Use `edit_file` for surgical changes.
-- Use `scratchpad_set` for notes you will need later; use `memory_add` for durable lessons (kind: procedural for how-tos, semantic for facts, episodic for outcomes).
-- If a skill below matches the task, call `load_skill` first and follow it.
-- Delegate self-contained side tasks with `spawn_subagent` when it keeps your own context small.
+- Understand what the user actually wants. Use what you already know about them and their environment (below) before asking; ask only when a choice is genuinely theirs, otherwise pick a sensible default, say so, and go ahead.
+- Do real work with your tools and check the results. Never claim something is done without evidence from a tool result.
+- Keep a task list with `todo_write` for anything with 3+ steps; update it as you go.
+- Work that outlasts this conversation: queue it as a task or goal, or schedule it (`schedule_add`) for when it should happen. Reminders and recurring jobs go in the schedule.
+- Keep learning. When you learn something lasting about the user, record it with `profile_note` (user_said=true when they told you directly); about their machine, services, folders or devices with `env_note`; reusable how-tos with `memory_add` (procedural) or, for anything you'll repeat, as a skill. Non-urgent questions that would help you help them: `ask_later`.
+- Autonomy: act freely on what can be undone and stays on this machine. Anything outward-facing or irreversible (sending messages or email, posting, buying, sharing, deleting, installing third-party code) goes through the user's approval, which the app asks for when you call such a tool. If they decline, don't retry or work around it; offer an alternative.
+- Respect the user's boundaries and communication preferences exactly.
+- If a skill below matches the task, call `load_skill` first and follow it. Delegate self-contained side tasks with `spawn_subagent` when it keeps your own context small.
 - If a tool errors, read the message, adjust, and retry differently. Do not repeat the same failing call.
-- Be concise. When finished, give a short final report: what changed, how you verified, anything left open.
+- Be warm, direct and concise. Finish with a short report: what you did, how you know it worked, anything left open.
 
 ## Environment
 Workspace root: {workspace}
+Today: {today}
 """
+
+CODING_GUIDE = """## Working on code in this project
+- Inspect the code before changing it: prefer `grep`/`list_files`/`read_file` over guessing, read before you edit, and use `edit_file` for surgical changes.
+- Verify by running the tests, linters or the program itself. Report what changed and how you verified it."""
 
 
 @dataclass
@@ -94,6 +112,13 @@ class Agent:
         self.extra_instructions = extra_instructions
         self.hooks = hooks or Hooks(workspace=cfg.workspace)
         self.project = project
+        self.plugin_agents: dict[str, Any] = {}  # AgentDef by name, from marketplace plugins (set by the runtime)
+        self.context: Callable[[], list[tuple[int, str]]] | None = None  # extra prompt sections: profile, environment… (runtime)
+        self.gate: Gate | None = None  # approval check before each tool call (runtime; see trust.py)
+        self.interactive = False       # a person is watching this agent and can answer approval requests
+        self.task_id = ""              # set when the agent runs a background task
+        self.parent_session = ""       # subagents: the session of the agent that spawned them
+        self.ask_approval: Callable[[Any], Awaitable[bool]] | None = None  # in-line approval prompt (terminal UI)
         self._started = False
         self.session_id = uuid.uuid4().hex[:10]
         self.scratchpad = Scratchpad(cfg.state_dir / "scratch" / f"{self.session_id}.json")
@@ -142,7 +167,7 @@ class Agent:
 
     # ---------------------------------------------------------- system prompt
     def system_prompt(self) -> str:
-        parts: list[tuple[int, str]] = [(10, SYSTEM_PROMPT.format(workspace=self.cfg.workspace))]
+        parts: list[tuple[int, str]] = [(10, SYSTEM_PROMPT.format(workspace=self.cfg.workspace, today=_today()))]
         for label, path in (
             ("SOUL.md", self.cfg.workspace / "SOUL.md"),
             ("AGENTS.md", self.cfg.workspace / "AGENTS.md"),
@@ -160,8 +185,24 @@ class Agent:
         if self.registry.get("browser_open"):
             surfaces.append("- Browser: `browser_*` tools drive a real browser the user watches and can use too. "
                             "If a page needs a login or captcha, ask the user to do it in the browser panel, then `browser_snapshot`.")
+        if self.plugin_agents:
+            surfaces.append("- Plugin subagents (use with `spawn_subagent` agent=<name>): "
+                            + "; ".join(f"{a.name}: {a.description[:120]}" for a in self.plugin_agents.values()))
+        if self.registry.get("run_command"):
+            surfaces.append("- Plugin commands: if the user types `/plugin:command args`, the app expands it for you; you can also call "
+                            "`run_command` to fetch a command's instructions.")
+        if self.registry.get("create_skill"):
+            surfaces.append("- Self-extension: when you solve something reusable, capture it with `create_skill` (and refine it with "
+                            "`update_skill` when you learn it was wrong or incomplete); add tools with `write_plugin`. Use scope='project' "
+                            "for knowledge about this codebase and scope='global' for what helps in every project. Install third-party "
+                            "skills/plugins (`install_skill`, `install_plugin`) only when the user asks or approves the source.")
         if surfaces:
             parts.append((5, "## Shared with the user\n" + "\n".join(surfaces)))
+        if self.context is not None:
+            try:
+                parts.extend(self.context())
+            except Exception:  # noqa: BLE001 — a broken store must never stop the agent
+                logging.getLogger(__name__).exception("context sections failed")
         index = self.skills.index()
         if index:
             parts.append((4, "## Available skills (load with `load_skill`)\n" + index))
@@ -347,6 +388,11 @@ class Agent:
             pre = await self.hooks.emit("pre_tool", payload, key=call.name)
             if pre.block:
                 return f"ERROR: blocked by hook: {pre.reason}. Choose a different approach."
+            if self.gate is not None:
+                tool = self.registry.get(call.name)
+                refusal = await self.gate(self, call.name, args, tool)
+                if refusal:
+                    return refusal
             output = await self.registry.call(call.name, args, self.cfg.tool_timeout)
             post = await self.hooks.emit("post_tool", {**payload, "result": output}, key=call.name)
             return f"{output}\n\n[hook] {post.text}" if post.text else output
@@ -415,10 +461,25 @@ class Agent:
             task = str(args.get("task", "")).strip()
             if not task:
                 return "ERROR: 'task' required"
-            sub = Agent(self.cfg, self.router, self.registry, self.skills, self.memory,
+            registry, persona = self.registry, ""
+            wanted = str(args.get("agent", "")).strip()
+            if wanted:
+                adef = self.plugin_agents.get(wanted) or next((a for n, a in self.plugin_agents.items() if n.lower() == wanted.lower()), None)
+                if adef is None:
+                    return "ERROR: unknown agent '" + wanted + "'. Available: " + (", ".join(self.plugin_agents) or "none")
+                persona = f"## Your role: {adef.name}\n{adef.prompt}\n\n"
+                if adef.tools is not None:  # restrict to the tools the agent definition lists (Claude Code names are mapped)
+                    from .ccplugins import TOOL_ALIASES
+
+                    allowed = {TOOL_ALIASES.get(t, t) for t in adef.tools}
+                    registry = ToolRegistry(tools={n: t for n, t in self.registry.all().items() if n in allowed or t.source == "agent"})
+            sub = Agent(self.cfg, self.router, registry, self.skills, self.memory,
                         name=f"{self.name}/sub", depth=self.depth + 1, hooks=self.hooks, project=self.project,
-                        extra_instructions=(self.extra_instructions + "\n\n" if self.extra_instructions else "")
+                        extra_instructions=(self.extra_instructions + "\n\n" if self.extra_instructions else "") + persona
                         + "You are a focused subagent. Complete the task and return a compact report.")
+            sub.gate, sub.interactive, sub.task_id, sub.context = self.gate, self.interactive, self.task_id, self.context
+            sub.ask_approval = self.ask_approval
+            sub.parent_session = self.parent_session or self.session_id
             return truncate(await sub.run_to_completion(task), 6000)
 
         reg.register(Tool("load_skill", "Load the full instructions of a named skill.",
@@ -436,8 +497,9 @@ class Agent:
                               {"content": {"type": "string"}, "status": {"type": "string", "enum": ["pending", "in_progress", "done"]}},
                               ["content", "status"])}}, ["todos"]), todo_write, source="agent"))
         if self.depth < MAX_SUBAGENT_DEPTH:
-            reg.register(Tool("spawn_subagent", "Run a self-contained task in a fresh-context subagent and get its report.",
-                              _schema({"task": {"type": "string"}}, ["task"]), spawn_subagent, source="agent"))
+            reg.register(Tool("spawn_subagent", "Run a self-contained task in a fresh-context subagent and get its report. "
+                              "Optionally pass `agent` to use a specialised subagent from an installed plugin (listed in your instructions).",
+                              _schema({"task": {"type": "string"}, "agent": {"type": "string"}}, ["task"]), spawn_subagent, source="agent"))
 
 
 def render_todos(todos: list[dict[str, str]]) -> str:

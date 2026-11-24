@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import {
-  Archive, ArchiveRestore, Brain, Check, ChevronsUpDown, FolderOpen, Lightbulb, ListTodo, MessageSquare, Moon, Pencil, Plus, Puzzle, Settings, Sun, Target, Trash2,
+  Archive, ArchiveRestore, Brain, Check, ChevronsUpDown, FolderOpen, HeartHandshake, Lightbulb, ListTodo, MessageSquare, Moon, Pencil, Plus, Puzzle, Settings, Sun, Target, Trash2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, type Project } from "../lib/api";
@@ -9,11 +9,12 @@ import { Logo } from "../views/ChatView";
 import { ProjectDialog, ProjectMark } from "./ProjectDialog";
 import { act, Dot, ago } from "./ui";
 
-export type View = "chat" | "files" | "goals" | "tasks" | "ideas" | "memory" | "extensions" | "settings";
-export const VIEWS: View[] = ["chat", "files", "goals", "tasks", "ideas", "memory", "extensions", "settings"];
+export type View = "chat" | "partner" | "files" | "goals" | "tasks" | "ideas" | "memory" | "extensions" | "settings";
+export const VIEWS: View[] = ["chat", "partner", "files", "goals", "tasks", "ideas", "memory", "extensions", "settings"];
 
 const NAV: { id: View; label: string; icon: typeof Target; group: 0 | 1 | 2 }[] = [
   { id: "chat", label: "Chat", icon: MessageSquare, group: 0 },
+  { id: "partner", label: "Partner", icon: HeartHandshake, group: 0 },
   { id: "files", label: "Files", icon: FolderOpen, group: 0 },
   { id: "goals", label: "Goals", icon: Target, group: 1 },
   { id: "tasks", label: "Tasks", icon: ListTodo, group: 1 },

@@ -18,11 +18,19 @@ log = logging.getLogger(__name__)
 MAX_TRANSCRIPT = 14000
 
 REFLECT_SYSTEM = (
-    "You review one working session between a user and a coding agent, and record what is worth keeping. "
+    "You review one working session between a user and Cadence, their personal assistant, and record what is worth keeping. "
     'Reply with ONLY a JSON object: {"summary":"...","facts":["..."],"lessons":["..."],'
+    '"user":[{"section":"...","text":"..."}],"environment":[{"section":"...","text":"..."}],'
+    '"questions":[{"text":"...","why":"..."}],'
     '"ideas":[{"title":"...","description":"...","size":"task|goal","acceptance":["..."],"verify_command":""}]}. '
     "summary: ONE sentence on what was asked and how it ended (an episodic memory; always give one unless it was small talk). "
-    "facts: durable things learned about the user, project, environment or preferences (semantic memory), at most 3. "
+    "facts: durable facts about the project or the work itself (semantic memory), at most 3. "
+    "user: what this session revealed about the user as a person, at most 3, each with a section from "
+    "identity|preferences|routines|people|interests|work|aspirations|communication|boundaries. Include corrections they "
+    "made to how you work (communication/boundaries). Only what they said or clearly showed, never guesses. "
+    "environment: what it revealed about their machine, tools, services, folders, accounts or devices, at most 3, section "
+    "from system|tools|services|places|accounts|devices|habits. Never record secrets. "
+    "questions: at most 1 non-urgent question that would help you serve them better over time. "
     "lessons: how-tos, conventions and pitfalls worth reusing (procedural memory), at most 3. "
     "Each is self-contained and under 300 characters. ideas: follow-up work the session revealed, at most 3; "
     "size=goal only for a multi-session objective. Skip anything already known or speculative. "
@@ -53,13 +61,15 @@ def transcript(messages: list[dict[str, Any]], limit: int = MAX_TRANSCRIPT) -> s
 
 
 async def reflect(router: ModelRouter, memory: MemoryStore, ideas: IdeaStore, tasks: TaskStore, *, project: str,
-                  log_text: str, source: str = "reflection") -> dict[str, int]:
-    """Returns how many memories and ideas were filed."""
-    done = {"memories": 0, "ideas": 0}
+                  log_text: str, source: str = "reflection", profile: Any = None, environment: Any = None) -> dict[str, int]:
+    """Returns how many memories, ideas, profile facts, environment notes and questions were filed."""
+    done = {"memories": 0, "ideas": 0, "learned": 0, "questions": 0}
     if len(log_text.strip()) < 80:
         return done
     known = [i.title for i in ideas.list(project=project)] + [t.title for t in tasks.list(project=project)]
     recent = "\n".join(f"- {m.text[:120]}" for m in memory.recent(10, project=project)) or "(none)"
+    if profile is not None:
+        recent += "\n" + "\n".join(f"- (about the user) {f.text[:120]}" for f in profile.facts.all()[-15:])
     user = f"Already remembered:\n{recent}\n\nAlready on the list:\n" + ("\n".join(f"- {k}" for k in known[-25:]) or "(none)") + \
         f"\n\nSession:\n{log_text}"
     try:
@@ -99,4 +109,26 @@ async def reflect(router: ModelRouter, memory: MemoryStore, ideas: IdeaStore, ta
                        verify_command=str(it.get("verify_command", "") or ""), project=project, source=source))
         known.append(title)
         done["ideas"] += 1
+    for target, key in ((profile, "user"), (environment, "environment")):
+        if target is None:
+            continue
+        for it in (data.get(key) or [])[:3]:
+            if not isinstance(it, dict) or not str(it.get("text", "")).strip():
+                continue
+            try:
+                if key == "user":
+                    _f, new = target.note(str(it["text"]), str(it.get("section", "identity")), confidence="tentative", source="reflection")
+                else:
+                    _f, new = target.note(str(it["text"]), str(it.get("section", "places")), source="reflection")
+            except ValueError:
+                continue
+            done["learned"] += int(new)
+    if profile is not None:
+        for it in (data.get("questions") or [])[:1]:
+            if isinstance(it, dict) and str(it.get("text", "")).strip():
+                try:
+                    _q, new = profile.ask(str(it["text"]), str(it.get("why", "")), source="reflection")
+                    done["questions"] += int(new)
+                except ValueError:
+                    pass
     return done

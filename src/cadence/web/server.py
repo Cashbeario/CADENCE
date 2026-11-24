@@ -115,6 +115,7 @@ def touched_path(name: str, arguments: Any) -> str:
 class LiveSession:
     def __init__(self, agent: Agent):
         self.agent = agent
+        agent.interactive = True  # someone is watching: approval requests get a card in the chat and wait for an answer
         self.task: asyncio.Task[None] | None = None
         self.usage: dict[str, int] = {}
         self.updated = time.time()
@@ -228,6 +229,7 @@ class Hub:
     # --------------------------------------------------------------- turns
     async def send(self, sid: str, text: str, images: list[Path]) -> str:
         live = self.get(sid)
+        text = await self.rt.expand_command(live.agent.project, text) or text  # '/plugin:command args' from a marketplace plugin
         if live.running:
             live.agent.steer(text)
             await self.broadcast({"kind": "steer", "session": sid, "text": text})
@@ -322,7 +324,7 @@ class Hub:
         n = {"kind": "notice", "level": level, "message": message, "at": time.time()}
         self.notices = (self.notices + [n])[-100:]
         await self.broadcast(n)
-        if level in ("task", "goal", "cycle"):  # daemon activity changed goals/tasks/ideas/memory: refresh open views
+        if level in ("task", "goal", "cycle", "checkin"):  # daemon activity changed goals/tasks/ideas/memory: refresh open views
             await self.broadcast({"kind": "changed", "what": "work"})
 
     async def task_event(self, tid: str, ev: Event) -> None:
@@ -398,7 +400,7 @@ async def body(req: web.Request) -> dict[str, Any]:
 
 # ────────────────────────────────────────────────────────────────── routes
 def build_app(rt: Runtime, *, allowed_hosts: set[str] | None = None, token: str | None = None) -> web.Application:
-    from . import extensions, files, work
+    from . import extensions, files, partner, work
 
     hub = Hub(rt)
     app = web.Application(middlewares=[security_middleware(allowed_hosts or set(), token)],
@@ -541,6 +543,7 @@ def build_app(rt: Runtime, *, allowed_hosts: set[str] | None = None, token: str 
     work.routes(r, rt, hub)
     extensions.routes(r, rt, hub)
     files.routes(r, rt, hub)
+    partner.routes(r, rt, hub)
     app.add_routes(r)
 
     async def spa(req: web.Request) -> web.StreamResponse:
@@ -650,7 +653,7 @@ async def serve(rt: Runtime, host: str, port: int, *, daemon: bool = True, chann
     if daemon:
         async def notify(kind: str, message: str) -> None:
             await hub.notify(kind, message)
-            if kind in ("task", "goal") and message[:1] in "✔✖★?":
+            if kind in ("reminder", "checkin") or (kind in ("task", "goal") and message[:1] in "✔✖★?"):
                 for ch in chans:
                     await ch.broadcast(message)
         d = rt.make_daemon(notify, hub.task_event)

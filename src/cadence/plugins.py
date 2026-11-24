@@ -83,7 +83,9 @@ class LoadedPlugin:
 
 
 class PluginManager:
-    def __init__(self, dirs: list[Path], disabled: list[str] | None = None):
+    def __init__(self, dirs: list[Path], disabled: list[str] | None = None, *, ns: str = "", entry_points: bool = True):
+        self.ns = ns  # keeps same-named plugins of different projects apart in sys.modules
+        self.use_entry_points = entry_points
         self.dirs = [Path(d) for d in dirs]
         self.disabled = set(disabled or [])
         self.loaded: dict[str, LoadedPlugin] = {}
@@ -100,11 +102,11 @@ class PluginManager:
                 if entry.name.startswith(("_", ".")):
                     continue
                 if entry.suffix == ".py" and entry.is_file():
-                    found.append((entry.stem, str(entry), lambda p=entry: _import_file(p.stem, p)))
+                    found.append((entry.stem, str(entry), lambda p=entry: _import_file(p.stem, p, self.ns)))
                 elif (entry / "__init__.py").is_file():
-                    found.append((entry.name, str(entry), lambda p=entry: _import_file(p.name, p / "__init__.py")))
+                    found.append((entry.name, str(entry), lambda p=entry: _import_file(p.name, p / "__init__.py", self.ns)))
         try:
-            for ep in [*entry_points(group="cadence.plugins"), *entry_points(group="kestrel.plugins")]:  # + pre-rename group
+            for ep in [] if not self.use_entry_points else [*entry_points(group="cadence.plugins"), *entry_points(group="kestrel.plugins")]:  # + pre-rename group
                 found.append((ep.name, f"entry point {ep.value}", ep.load))
         except Exception as exc:  # noqa: BLE001
             self.errors.append(f"entry points: {exc}")
@@ -119,7 +121,7 @@ class PluginManager:
     def _load_one(self, name: str, origin: str, loader: Callable[[], Any]) -> bool:
         registry, hooks, cfg, memory = self._ctx
         self.errors = [e for e in self.errors if not e.startswith(f"{name} (")]
-        before = len(hooks.py)
+        before = hooks.count()
         try:
             obj = loader()
             register = getattr(obj, "register", obj if callable(obj) else None)
@@ -127,7 +129,7 @@ class PluginManager:
                 raise TypeError("plugin has no register(api) function")
             api = PluginAPI(name, registry, hooks, cfg, memory)
             register(api)
-            self.loaded[name] = LoadedPlugin(name, origin, api.tools, len(hooks.py) - before)
+            self.loaded[name] = LoadedPlugin(name, origin, api.tools, hooks.count() - before)
             return True
         except Exception as exc:  # noqa: BLE001 — one broken plugin must not stop startup
             registry.unregister_source(f"plugin:{name}")  # drop whatever it registered before failing
@@ -141,7 +143,7 @@ class PluginManager:
         registry.unregister_source(f"plugin:{name}")
         hooks.remove_owner(name)
         self.loaded.pop(name, None)
-        sys.modules.pop(f"cadence_plugin_{name}", None)
+        sys.modules.pop(f"cadence_plugin_{self.ns}{name}", None)
 
     def reload(self, name: str) -> bool:
         """Re-import a plugin from disk (after an edit). False if it is unknown, disabled or fails."""
@@ -160,6 +162,11 @@ class PluginManager:
             if name not in self.disabled and name not in self.loaded:
                 self._load_one(name, origin, loader)
 
+    def unload_all(self) -> None:
+        if self._ctx:
+            for name in list(self.loaded):
+                self.unload(name)
+
     def path_of(self, name: str) -> Path | None:
         """The editable source file of a directory plugin (None for entry points)."""
         for d in self.dirs:
@@ -169,8 +176,8 @@ class PluginManager:
         return None
 
 
-def _import_file(name: str, path: Path) -> Any:
-    mod_name = f"cadence_plugin_{name}"
+def _import_file(name: str, path: Path, ns: str = "") -> Any:
+    mod_name = f"cadence_plugin_{ns}{name}"
     spec = importlib.util.spec_from_file_location(mod_name, path)
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot import {path}")

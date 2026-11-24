@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Approvals } from "./components/Approvals";
 import { Sidebar, VIEWS, type View } from "./components/Sidebar";
 import { Toaster } from "./components/ui";
 import { api, type Status } from "./lib/api";
@@ -9,6 +10,7 @@ import { FilesView } from "./views/FilesView";
 import { GoalsView } from "./views/GoalsView";
 import { IdeasView } from "./views/IdeasView";
 import { MemoryView } from "./views/MemoryView";
+import { PartnerView } from "./views/PartnerView";
 import { SettingsView } from "./views/SettingsView";
 import { TasksView } from "./views/TasksView";
 
@@ -74,11 +76,12 @@ export default function App() {
 
   const refreshBadges = useCallback(() => {
     if (!store.project) return;
-    Promise.all([api.ideas(store.project), api.goals(store.project), api.tasks(store.project)]).then(([ideas, goals, tasks]) =>
+    Promise.all([api.ideas(store.project), api.goals(store.project), api.tasks(store.project), api.partner()]).then(([ideas, goals, tasks, partner]) =>
       setBadges({
         ideas: ideas.filter((i) => i.status === "new").length,
         goals: goals.filter((g) => g.status === "paused" && g.question).length,
         tasks: tasks.filter((t) => t.status === "proposed").length,
+        partner: partner.approvals.length + partner.questions.length + (partner.checkins[0] && !partner.checkins[0].read ? 1 : 0),
       }),
     ).catch(() => undefined);
   }, [store.project]);
@@ -129,6 +132,7 @@ export default function App() {
       />
       <main className="flex min-w-0 flex-1" key={store.project}>
         {route.view === "chat" && <ChatView key={route.sid ?? "none"} sid={route.sid} status={status} onNew={(t) => void newChat(t)} />}
+        {route.view === "partner" && <PartnerView />}
         {route.view === "files" && <FilesView onDiscuss={discuss} />}
         {route.view === "goals" && <GoalsView status={status} refreshStatus={refreshStatus} onOpenSession={(sid) => go("chat", sid)} />}
         {route.view === "tasks" && <TasksView status={status} refreshStatus={refreshStatus} onOpenSession={(sid) => go("chat", sid)} />}
@@ -137,6 +141,7 @@ export default function App() {
         {route.view === "extensions" && <ExtensionsView />}
         {route.view === "settings" && <SettingsView status={status} refreshStatus={refreshStatus} />}
       </main>
+      <Approvals hidden={route.view === "partner"} onOpenAll={() => go("partner")} />
       <Toaster />
     </div>
   );

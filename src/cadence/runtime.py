@@ -1,4 +1,5 @@
-"""Runtime: wires config, models, tools, MCP, skills, memory, hooks, plugins, projects, goals and the daemon.
+"""Runtime: wires config, models, tools, MCP, skills, memory, hooks, plugins, projects, goals and the daemon,
+plus the partnership layer: the user's profile, the environment, schedules, the capability record and trust.
 
 Tools are layered: the global registry holds MCP and plugin tools; each project's *scope* forks it and
 adds the built-in file/shell tools, canvas and browser bound to that project's directory; each agent
@@ -15,7 +16,13 @@ import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from .agent import Agent
+from .agent import CODING_GUIDE, Agent
+from .environment import Environment
+from .growth import Growth, areas_from_tools, tools_used
+from .partner import CheckInStore, context_sections, growth_ideas, partner_tools, write_checkin
+from .profile import Profile
+from .schedule import ScheduleError, ScheduleStore
+from .trust import Trust
 from .autonomy import Daemon, Notify
 from .browser import BrowserManager, browser_tools
 from .canvas import CanvasStore, canvas_tools
@@ -29,11 +36,14 @@ from .memory import MemoryStore, build_memory
 from .reflect import reflect, transcript
 from .migrate import migrate_project
 from .plugins import PluginManager
+from .ccplugins import AgentDef, Command, PluginSpec, PluginStore
+from .plugintools import plugin_tools
+from .selfextend import self_extend_tools
 from .projects import Project, ProjectStore
 from .sandbox import Sandbox
 from .skills import SkillRegistry, skill_tools
-from .tasks import TaskRunner, TaskStore
-from .tools import ToolRegistry, Workspace, builtin_tools
+from .tasks import Task, TaskRunner, TaskStore
+from .tools import ToolRegistry, Workspace, builtin_tools, truncate
 
 Listener = Callable[[dict[str, Any]], Awaitable[None]]
 
@@ -61,14 +71,23 @@ class Scope:
         self.project = project
         root = project.root
         base = rt.cfg
-        global_dirs = [d for d in base.skill_dirs if base.workspace not in Path(d).resolve().parents]
-        self.cfg = ScopedConfig(base, root, global_dirs + [root / ".cadence" / "skills", root / ".agents" / "skills"])
+        self._rt = rt
+        self._global_dirs = [d for d in base.skill_dirs if base.workspace not in Path(d).resolve().parents]
+        self._project_dirs = [root / ".cadence" / "skills", root / ".agents" / "skills"]
+        self.cfg = ScopedConfig(base, root, self._global_dirs + self._project_dirs)
+        self.commands: dict[str, Command] = {}   # Claude Code-style plugin slash commands, by "plugin:name"
+        self.agents: dict[str, AgentDef] = {}    # plugin subagents, by name
+        self.cc_specs: list[PluginSpec] = []     # plugins installed for this project only
+        self.cc_errors: list[str] = []
         self.workspace = Workspace(root)
         self.sandbox = Sandbox(base.sandbox, root)  # shares the SandboxConfig object: mode changes apply live
         self.hooks = rt.hooks.scoped(root)
         self.skills = SkillRegistry(self.cfg.skill_dirs, base.disabled_skills)
         self.skills.scan()
         self.registry = rt.registry.fork()
+        # <project>/.cadence/plugins load into this project's registry and hooks only
+        self.plugins = PluginManager([root / ".cadence" / "plugins"], base.disabled_plugins, ns=f"{project.id}_", entry_points=False)
+        self.mcp = McpHost([], self.registry)  # MCP servers of this project's marketplace plugins
         for tool in builtin_tools(self.workspace, allow_shell=base.allow_shell, output_limit=base.tool_output_limit,
                                   sandbox=self.sandbox, vision=rt.router.vision):
             self.registry.register(tool)
@@ -80,14 +99,79 @@ class Scope:
         if base.browser.get("enabled", True):
             for tool in browser_tools(rt.browser, project.id, rt.router.vision):
                 self.registry.register(tool)
+        for tool in partner_tools(rt, self):
+            self.registry.register(tool)
+        if base.self_extend:
+            for tool in self_extend_tools(rt, self):
+                self.registry.register(tool)
+            for tool in plugin_tools(rt, self):
+                self.registry.register(tool)
+        if base.project_plugins:
+            self.plugins.load(self.registry, self.hooks, self.cfg, rt.memory)  # last, so plugins may wrap anything
+        self.apply_cc_sync()
+        if any(s.mcp for s in self.cc_specs):
+            try:
+                self._mcp_task = asyncio.get_running_loop().create_task(self.mcp.sync([m for s in self.cc_specs for m in s.mcp]))
+            except RuntimeError:  # no event loop yet (sync callers): servers start on the next reload
+                pass
+
+    def apply_cc_sync(self) -> None:
+        """Recompute everything marketplace plugins contribute to this project, in place (live agents see it)."""
+        rt = self._rt
+        if rt.cfg.project_plugins:
+            self.cc_specs, self.cc_errors = rt.ccstore.load_active(rt.ccstore.project_file(self.project.root))
+        else:
+            self.cc_specs, self.cc_errors = [], []
+        specs = [*rt.cc_global, *self.cc_specs]
+        self.cfg.skill_dirs[:] = self._global_dirs + [d for s in specs for d in s.skill_dirs] + self._project_dirs
+        self.skills.scan()
+        self.commands.clear()
+        self.agents.clear()
+        for s in specs:  # project plugins come last, so they win a name clash
+            self.commands.update({c.name: c for c in s.commands})
+            self.agents.update({a.name: a for a in s.agents})
+        self.hooks.own_shell[:] = [h for s in self.cc_specs for h in s.hooks]
+
+    async def apply_cc(self) -> None:
+        self.apply_cc_sync()
+        await self.mcp.sync([m for s in self.cc_specs for m in s.mcp])
+
+    async def render_command(self, cmd: Command, arguments: str) -> str:
+        from .ccplugins import run_inline_shell
+
+        async def run(command: str) -> str:
+            res = await self.sandbox.run(command, timeout=float(self._rt.cfg.tool_timeout))
+            return truncate(res.output, 6000)
+        return await run_inline_shell(cmd.expand(arguments), run)
+
+    def find_command(self, name: str) -> Command | None:
+        name = name.strip().lower()
+        if name in self.commands:
+            return self.commands[name]
+        same = [c for c in self.commands.values() if c.short.lower() == name]
+        return same[0] if len(same) == 1 else None
+
+    def close(self) -> None:
+        self.plugins.unload_all()
+        if self.mcp.connections:
+            try:
+                asyncio.get_running_loop().create_task(self.mcp.stop())
+            except RuntimeError:
+                pass
 
     def instructions(self) -> str:
         p = self.project
-        out = f"## Project: {p.name}\nAll work happens in {p.path}."
+        if p.is_home:
+            out = (f"## Space: {p.name}\nThis is the user's general space for everyday requests; your files live in {p.path}. "
+                   "Requests that belong to one of their projects are best done there: suggest switching if it matters.")
+        else:
+            out = f"## Project: {p.name}\nAll work happens in {p.path}."
         if p.description:
             out += f"\n{p.description}"
         if p.instructions:
             out += f"\n\n{p.instructions}"
+        if p.is_code:
+            out += "\n\n" + CODING_GUIDE
         return out
 
 
@@ -104,26 +188,58 @@ class Runtime:
         self.ideas = IdeaStore(cfg.state_dir / "ideas.json")
         self.canvas = CanvasStore(cfg.state_dir / "canvas.json")
         self.mcp = McpHost(cfg.mcp_servers, self.registry)
+        self.ccstore = PluginStore(cfg.home)          # marketplaces + Claude Code-style plugins
+        self.cc_global: list[PluginSpec] = []          # plugins installed for every project
+        self.cc_errors: list[str] = []
+        self.cc_mcp = McpHost([], self.registry)       # their MCP servers
         self.sandbox = Sandbox(cfg.sandbox, cfg.workspace)
         self.hooks = Hooks(cfg.hooks, cfg.workspace)
         self.plugins = PluginManager(cfg.plugin_dirs, cfg.disabled_plugins)
         self.browser = BrowserManager(cfg, self.publish)
         self.listeners: list[Listener] = []
         self._scopes: dict[str, Scope] = {}
+        # the partnership layer
+        self.profile = Profile(cfg.state_dir)
+        self.environment = Environment(cfg.state_dir)
+        self.schedules = ScheduleStore(cfg.state_dir / "schedules.json")
+        self.growth = Growth(cfg.state_dir)
+        self.checkins = CheckInStore(cfg.state_dir / "checkins.json")
+        self.trust = Trust(cfg.state_dir, lambda: self.cfg.trust, self.publish)
         for p in self.projects.all():  # one-time Kestrel → Cadence: <project>/.kestrel → .cadence
             migrate_project(p.root)
-        self.default_project = self.projects.ensure(cfg.workspace)
+        self.home_project = self._ensure_home()
+        ws = cfg.workspace
+        if ws in (Path.home().resolve(), Path("/"), cfg.home_space.resolve(), cfg.home.resolve()):
+            self.default_project = self.home_project  # launched from ~ (or /): don't hand the whole home folder to the agent
+        else:
+            self.default_project = self.projects.ensure(ws)
         self.planner = Planner(self.router, self.goals, self.tasks, self.memory, cfg)
+        self.planner.about_user = lambda: self.profile.render(1200)
         self.runner = TaskRunner(cfg, self.router, self.tasks, self.memory, self.new_agent, self.sandbox, self.hooks,
                                  sandbox_for=lambda pid: self.scope(pid).sandbox)
-        self.runner.on_finish = lambda agent, _task: self.reflect_agent(agent)
+        self.runner.on_finish = self._task_finished
         self.daemon: Daemon | None = None
         self._idea_turn = 0
         self._reflect_lock = asyncio.Lock()
         self.restart_required: set[str] = set()
 
+    def _ensure_home(self) -> Project:
+        root = self.cfg.home_space
+        try:
+            root.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            log.warning("cannot create the Home folder %s", root)
+        home = self.projects.home()
+        if home and home.path != str(root.resolve()):
+            self.projects.update(home, path=str(root.resolve()))  # home_dir was changed
+            return home
+        return home or self.projects.ensure(root, "Home", kind="home")
+
     async def start(self) -> "Runtime":
         self.cfg.state_dir.mkdir(parents=True, exist_ok=True)
+        if self.cfg.learn_environment:
+            await asyncio.to_thread(self.environment.refresh)
+        self.sync_checkin_schedule()
         self.skills.scan()
         for d in self.canvas.all():  # drafts left open by a crash
             if d.streaming:
@@ -133,6 +249,7 @@ class Runtime:
             log.info("memory: dropped %d near-duplicate memories", dropped)
         await self.mcp.start()
         self.plugins.load(self.registry, self.hooks, self.cfg, self.memory)  # last, so plugins may wrap anything
+        await self.reload_cc()
         return self
 
     # ---------------------------------------------------------------- events
@@ -148,18 +265,52 @@ class Runtime:
         project = self.project(pid)
         cached = self._scopes.get(project.id)
         if cached is None or cached.project.path != project.path:
+            if cached is not None:
+                cached.close()
             cached = self._scopes[project.id] = Scope(self, project)
         cached.project = project  # name/instructions edits apply without a rebuild
         return cached
 
     def forget_scopes(self) -> None:
         """Rebuild scopes on next use (built-in tools captured settings such as allow_shell)."""
+        for sc in self._scopes.values():
+            sc.close()
         self._scopes.clear()
 
     def new_agent(self, name: str = "main", project: str = "") -> Agent:
         sc = self.scope(project)
-        return Agent(sc.cfg, self.router, sc.registry, sc.skills, self.memory, name=name, hooks=sc.hooks,  # type: ignore[arg-type]
-                     project=sc.project.id, extra_instructions=sc.instructions())
+        agent = Agent(sc.cfg, self.router, sc.registry, sc.skills, self.memory, name=name, hooks=sc.hooks,  # type: ignore[arg-type]
+                      project=sc.project.id, extra_instructions=sc.instructions())
+        agent.plugin_agents = sc.agents  # live dict: plugins installed later show up
+        pid = sc.project.id
+        agent.context = lambda: context_sections(self, pid)
+        agent.gate = self._gate
+        return agent
+
+    # ----------------------------------------------------------------- trust
+    async def _gate(self, agent: Agent, name: str, args: dict[str, Any], tool: Any) -> str | None:
+        decision = await self.trust.check(
+            tool=name, args=args, read_only=bool(tool and tool.read_only), source=getattr(tool, "source", "") or "",
+            agent=agent.name, project=agent.project, session=agent.parent_session or agent.session_id,
+            interactive=agent.interactive, task=agent.task_id, asker=agent.ask_approval)
+        return None if decision.allow else decision.message
+
+    async def resolve_approval(self, rid: str, approved: bool, always: bool = False):
+        """Answer an approval request. `always` also sets the tool's policy (auto when approved, deny when declined).
+        Approving a background task's request re-queues the task so it can take that step."""
+        req = await self.trust.resolve(rid, approved, always)
+        if req is None:
+            return None
+        if always:
+            tools = {**(self.cfg.trust.get("tools") or {}), req.tool: "auto" if approved else "deny"}
+            await self.apply_settings({"trust": {"tools": tools}})
+        task = self.tasks.get(req.task) if req.task else None
+        if task and approved and task.status in ("blocked", "failed", "done"):
+            self.tasks.update(task, status="pending", result=f"approved {req.tool}; resuming", attempts=0)
+            if self.daemon:
+                self.daemon.wake()
+        await self.publish({"kind": "changed", "what": "work"})
+        return req
 
     def load_agent(self, session_id: str, name: str = "web") -> Agent:
         path = self.cfg.state_dir / "sessions" / f"{session_id}.json"
@@ -167,6 +318,26 @@ class Runtime:
         agent = self.new_agent(data.get("agent") or name, data.get("project", ""))
         agent.load_session(session_id)
         return agent
+
+    async def reload_cc(self) -> None:
+        """Re-read installed marketplace plugins (both scopes) and apply their skills, commands, agents, hooks and MCP servers."""
+        self.cc_global, self.cc_errors = self.ccstore.load_active(self.ccstore.global_file)
+        self.skills.dirs = [*self.cfg.skill_dirs, *[d for s in self.cc_global for d in s.skill_dirs]]
+        self.skills.scan()
+        self.hooks.plugin_shell[:] = [h for s in self.cc_global for h in s.hooks]
+        await self.cc_mcp.sync([m for s in self.cc_global for m in s.mcp])
+        for sc in list(self._scopes.values()):
+            await sc.apply_cc()
+
+    async def expand_command(self, pid: str, text: str) -> str | None:
+        """'/plugin:command args' (or '/command args' when unambiguous) → the command's prompt, else None.
+        !`shell` snippets in the command body run in the project's sandbox first."""
+        if not text.startswith("/"):
+            return None
+        name, _, arg = text[1:].partition(" ")
+        sc = self.scope(pid)
+        cmd = sc.find_command(name)
+        return await sc.render_command(cmd, arg) if cmd else None
 
     def reload_skills(self) -> None:
         self.skills.scan()
@@ -195,8 +366,14 @@ class Runtime:
             await self.mcp.sync(self.cfg.mcp_servers)
         if "plugins" in keys:
             self.plugins.sync(self.cfg.disabled_plugins)
+            for sc in self._scopes.values():
+                sc.plugins.sync(self.cfg.disabled_plugins)
         if "skills" in keys:
             self.reload_skills()
+        if "checkin" in keys:
+            self.sync_checkin_schedule()
+        if "home_dir" in keys:
+            self.home_project = self._ensure_home()
         if keys & {"allow_shell", "tool_output_limit", "browser"}:
             self.forget_scopes()
         if "memory" in keys and old_memory != (self.cfg.memory.backend, self.cfg.memory.embed_model,
@@ -220,9 +397,82 @@ class Runtime:
         p = projects[self._idea_turn % len(projects)]
         self._idea_turn += 1
         added = await ideate(self.router, self.ideas, self.tasks, self.memory, project=p.id, workspace=p.root,
-                             goals=self.goals.list(project=p.id), auto_approve=self.cfg.auto_approve_ideas)
+                             goals=self.goals.list(project=p.id), auto_approve=self.cfg.auto_approve_ideas,
+                             about=self.profile.render(1200))
         if added:
             await self.publish({"kind": "ideas", "project": p.id, "count": len(added)})
+        return len(added)
+
+    async def _task_finished(self, agent: Agent, task: Task) -> None:
+        """Growth: a finished task is evidence for every area it exercised. Then the usual reflection pass."""
+        try:
+            skills: set[str] = set()
+            names = tools_used(agent.ctx.messages, skills)
+            areas = areas_from_tools(names, code_project=self.project(task.project).is_code)
+            areas |= {f"skill:{s}" for s in skills if s}
+            for r in task.reflections[-1:]:
+                areas |= set(r.get("areas") or [])
+            if task.status in ("done", "failed", "blocked") and areas:
+                self.growth.record(areas, task.status, task.title, task.id)
+                await self.publish({"kind": "changed", "what": "partner"})
+        except Exception:  # noqa: BLE001
+            log.exception("growth record failed")
+        await self.reflect_agent(agent)
+
+    def sync_checkin_schedule(self) -> None:
+        """Keep the system check-in schedule in line with `checkin` settings."""
+        conf = self.cfg.checkin or {}
+        mine = [s for s in self.schedules.all() if s.action == "checkin" and s.source == "system"]
+        if not conf.get("enabled", True):
+            for s in mine:
+                self.schedules.update(s, enabled=False)
+            return
+        when = str(conf.get("when") or "daily 08:30")
+        try:
+            if not mine:
+                self.schedules.create("Check-in", when, "checkin", source="system")
+            elif mine[0].when != when or not mine[0].enabled:
+                self.schedules.reschedule(mine[0], when)
+        except ScheduleError as exc:
+            log.warning("check-in schedule %r: %s", when, exc)
+
+    async def fire_schedules(self, notify: Notify | None = None) -> int:
+        """Act on every schedule whose time has come (called by the daemon on each tick)."""
+        fired = 0
+        for s in self.schedules.due():
+            fired += 1
+            try:
+                if s.action == "reminder":
+                    msg = f"⏰ {s.title}" + (f": {s.prompt}" if s.prompt else "")
+                    if notify:
+                        await notify("reminder", msg)
+                elif s.action == "task":
+                    task = Task(title=s.title, description=s.prompt or s.title, source="schedule",
+                                project=s.project or self.home_project.id, priority=4,
+                                context=f"Scheduled ({s.when}). Run {s.runs} of this schedule.")
+                    if self.daemon:
+                        self.daemon.submit(task)
+                    else:
+                        self.tasks.add(task)
+                    if notify:
+                        await notify("task", f"⏱ scheduled: {s.title}")
+                elif s.action == "checkin":
+                    item = await write_checkin(self)
+                    if notify:
+                        await notify("checkin", "☀ Check-in\n\n" + item.text)
+            except Exception:  # noqa: BLE001 — one broken schedule must not stop the others
+                log.exception("schedule %s failed", s.id)
+        if fired:
+            await self.publish({"kind": "changed", "what": "schedules"})
+        return fired
+
+    async def heartbeat_extras(self) -> int:
+        """On the daemon's heartbeat: refresh the environment survey and turn weak areas into growth ideas."""
+        if self.cfg.learn_environment:
+            await asyncio.to_thread(self.environment.refresh)
+        added = growth_ideas(self)
+        if added:
+            await self.publish({"kind": "ideas", "project": self.home_project.id, "count": len(added)})
         return len(added)
 
     async def reflect_agent(self, agent: Agent) -> None:
@@ -232,7 +482,10 @@ class Runtime:
         try:
             log_text = transcript(agent.ctx.messages)
             async with self._reflect_lock:  # one at a time: it is a model call and the server may be busy
-                done = await reflect(self.router, self.memory, self.ideas, self.tasks, project=agent.project, log_text=log_text)
+                done = await reflect(self.router, self.memory, self.ideas, self.tasks, project=agent.project, log_text=log_text,
+                                     profile=self.profile, environment=self.environment)
+            if done["learned"] or done["questions"]:
+                await self.publish({"kind": "changed", "what": "partner"})
             if done["memories"] or done["ideas"]:
                 bits = [f"{n} {w}" for w, n in (("memory" if done["memories"] == 1 else "memories", done["memories"]),
                                                 ("idea" if done["ideas"] == 1 else "ideas", done["ideas"])) if n]
@@ -246,11 +499,15 @@ class Runtime:
     def make_daemon(self, notify: Notify | None = None, event_sink=None) -> Daemon:
         self.daemon = Daemon(self.cfg, self.runner, self.tasks, notify, event_sink, planner=self.planner,
                              workspace_for=lambda pid: self.project(pid).root, ideate=self._ideate,
-                             archived=lambda: {p.id for p in self.projects.all() if p.archived})
+                             archived=lambda: {p.id for p in self.projects.all() if p.archived},
+                             schedules=lambda: self.fire_schedules(notify), extras=self.heartbeat_extras)
         return self.daemon
 
     async def close(self) -> None:
         await self.browser.close()
         await self.mcp.stop()
+        await self.cc_mcp.stop()
+        for sc in self._scopes.values():
+            await sc.mcp.stop()
         await self.memory.aclose()
         await self.router.aclose()

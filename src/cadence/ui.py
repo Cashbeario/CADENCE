@@ -29,7 +29,7 @@ def banner(big: str, small: str, workspace: str) -> None:
     title.append("▲ ", style=f"bold {ACCENT}")
     title.append("CADENCE", style="bold bright_white")
     body = Text(justify="center")
-    body.append("async · autonomous · local-first coder agent\n", style=SLATE)
+    body.append("local-first · autonomous · personal assistant\n", style=SLATE)
     body.append("big ", style=SLATE)
     body.append(big, style=f"bold {ACCENT}")
     body.append("   small ", style=SLATE)

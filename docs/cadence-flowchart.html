@@ -1,0 +1,1380 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cadence operational flowchart</title><style>
+:root{--bg:#f6f7f9;--panel:#fff;--ink:#1c2230;--mut:#5b6577;--line:#8a93a6;--bd:#d5dae3;
+--proc:#ffffff;--procb:#98a3b8;--entry:#e8f0ff;--entryb:#4f7cff;--dec:#fff7e0;--decb:#d9a21b;--store:#eefaf1;--storeb:#3aa56a;
+--endc:#e9f7ee;--endb:#2f9e5f;--err:#fdecec;--errb:#d24b4b;--note:#f1f2f6;--noteb:#a8b0c2;--ref:#f3eefc;--refb:#8a6bd1;
+--big:#3b6df0;--small:#1fa36b;--vision:#8a4fd6;--embed:#e0861a;--hook:#6b7585;--accent:#e0861a;--loopbg:rgba(79,124,255,.05);--loopbd:#4f7cff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f131b;--panel:#161b26;--ink:#e6eaf2;--mut:#98a2b5;--line:#7d879b;--bd:#2a3244;
+--proc:#1b2230;--procb:#4a5670;--entry:#17284d;--entryb:#5b87ff;--dec:#3a2f10;--decb:#e0b23a;--store:#12301f;--storeb:#3fbf7a;
+--endc:#12301f;--endb:#3fbf7a;--err:#3a1717;--errb:#e66a6a;--note:#1a1f2b;--noteb:#465068;--ref:#25193f;--refb:#a487ec;--loopbg:rgba(91,135,255,.07)}}
+:root[data-theme=dark]{--bg:#0f131b;--panel:#161b26;--ink:#e6eaf2;--mut:#98a2b5;--line:#7d879b;--bd:#2a3244;
+--proc:#1b2230;--procb:#4a5670;--entry:#17284d;--entryb:#5b87ff;--dec:#3a2f10;--decb:#e0b23a;--store:#12301f;--storeb:#3fbf7a;
+--endc:#12301f;--endb:#3fbf7a;--err:#3a1717;--errb:#e66a6a;--note:#1a1f2b;--noteb:#465068;--ref:#25193f;--refb:#a487ec;--loopbg:rgba(91,135,255,.07)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+header{padding:34px 28px 10px;max-width:1500px;margin:0 auto}
+h1{margin:0 0 6px;font-size:30px;letter-spacing:-.02em}
+header p{margin:0;color:var(--mut);max-width:900px}
+nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--bd);margin-top:18px}
+nav .in{max-width:1500px;margin:0 auto;padding:8px 28px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+nav a{color:var(--mut);text-decoration:none;font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid transparent}
+nav a:hover{color:var(--ink);border-color:var(--bd);background:var(--panel)}
+nav button{margin-left:auto;background:var(--panel);color:var(--ink);border:1px solid var(--bd);border-radius:8px;padding:4px 10px;font-size:13px;cursor:pointer}
+main{max-width:1500px;margin:0 auto;padding:10px 28px 80px}
+section{margin-top:44px}
+section h2{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
+section h2 .n{display:inline-block;min-width:30px;color:var(--accent)}
+section .lead{color:var(--mut);margin:0 0 14px;max-width:1000px}
+.card{background:var(--panel);border:1px solid var(--bd);border-radius:14px;padding:12px;overflow:auto}
+.card svg{display:block;margin:0 auto;width:100%;height:auto;min-width:980px}
+.legend{display:flex;flex-wrap:wrap;gap:10px 18px;margin:16px 0 0;font-size:13px;color:var(--mut)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:22px;height:14px;border-radius:5px;border:1.5px solid}
+.sw.d{transform:rotate(0);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);border-radius:0}
+.chipx{font-size:11px;font-weight:700;color:#fff;padding:1px 8px;border-radius:9px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;background:var(--panel);border:1px solid var(--bd);border-radius:12px;overflow:hidden}
+th,td{padding:8px 11px;text-align:left;vertical-align:top;border-bottom:1px solid var(--bd)}
+th{background:var(--note);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+tr:last-child td{border-bottom:0}
+td code,.lead code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--note);padding:1px 5px;border-radius:5px}
+.tw{overflow:auto;border-radius:12px}
+.yes{color:var(--small);font-weight:700}.no{color:var(--mut)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px}
+/* svg */
+svg.dg text{font:12.5px -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;fill:var(--ink)}
+svg.dg .t.b{font-weight:650}
+svg.dg .nd{stroke-width:1.5}
+svg.dg .proc{fill:var(--proc);stroke:var(--procb)}
+svg.dg .entry{fill:var(--entry);stroke:var(--entryb)}
+svg.dg .dec{fill:var(--dec);stroke:var(--decb)}
+svg.dg .store{fill:var(--store);stroke:var(--storeb)}
+svg.dg .nd-line{fill:none;stroke:var(--storeb);stroke-width:1.2}
+svg.dg .end{fill:var(--endc);stroke:var(--endb)}
+svg.dg .err{fill:var(--err);stroke:var(--errb)}
+svg.dg .note{fill:var(--note);stroke:var(--noteb);stroke-dasharray:5 4}
+svg.dg .ref{fill:var(--ref);stroke:var(--refb);stroke-dasharray:2 4}
+svg.dg .edge{fill:none;stroke:var(--line);stroke-width:1.5}
+svg.dg .edge.dash{stroke-dasharray:5 4;opacity:.85}
+svg.dg .edge.loop{stroke:var(--accent);stroke-width:1.8}
+svg.dg #arr path{fill:var(--line)}svg.dg #arr-d path{fill:var(--line)}svg.dg #arr-a path{fill:var(--accent)}
+svg.dg .lbl-bg{fill:var(--panel);stroke:var(--bd);stroke-width:1}
+svg.dg .lbl{font-size:11.5px;fill:var(--mut)}
+svg.dg .grp{fill:none}
+svg.dg .loopbox{fill:var(--loopbg);stroke:var(--loopbd);stroke-width:1.4;stroke-dasharray:7 5}
+svg.dg .grp-l{font-weight:700;font-size:12px;fill:var(--loopbd);letter-spacing:.05em}
+svg.dg .chip{stroke:none}.c-big{fill:var(--big)}.c-small{fill:var(--small)}.c-vision{fill:var(--vision)}.c-embed{fill:var(--embed)}.c-hook{fill:var(--hook)}
+svg.dg .chip-t{fill:#fff;font-size:10.5px;font-weight:700;letter-spacing:.04em}
+svg.dg .cap{font-size:12px;fill:var(--mut)}
+svg.dg .cap-b{font-size:12.5px;font-weight:700;fill:var(--ink);letter-spacing:.04em}
+svg.dg .wt{font-size:11.5px;fill:var(--mut)}svg.dg .wt-hi{fill:var(--errb);font-weight:700}
+svg.dg .seg{stroke:var(--bg);stroke-width:2}
+svg.dg .seg-sys{fill:#3b6df0}svg.dg .seg-tool{fill:#7b61e8}svg.dg .seg-sum{fill:#1fa36b}svg.dg .seg-old{fill:#8a93a6}svg.dg .seg-new{fill:#e0861a}svg.dg .seg-free{fill:var(--note);stroke:var(--noteb);stroke-dasharray:4 4}
+svg.dg .seg-t{fill:#fff;font-size:12px;font-weight:600}
+svg.dg .seg-t-d{fill:var(--mut)!important}
+svg.dg .seg-t-d{fill:var(--mut)!important}
+svg.dg .mk{fill:var(--ink)}svg.dg .mk-a{fill:var(--accent)}svg.dg .mk-r{fill:var(--errb)}
+</style></head>
+<body>
+<header><h1>Cadence: operational flowchart</h1>
+<p>How a message, a goal, a task, a skill and a memory move through Cadence: the agent loop, the context window, compaction, model routing and every mode that drives the agent. Derived from the source in <code>src/cadence</code>.</p></header>
+<nav><div class="in"><a href="#overview">Overview</a><a href="#chat">Chat turn</a><a href="#context">Context</a><a href="#compaction">Compaction</a><a href="#memory">Memory</a><a href="#skills">Skills</a><a href="#tasks">Tasks</a><a href="#goals">Goals</a><a href="#daemon">Daemon</a><a href="#reflect">Reflection</a><a href="#tools">Subagents</a><a href="#models">Models</a><a href="#modes">Modes</a><a href="#hooks">Hooks</a><a href="#config">Thresholds</a><button id="th" type="button">Theme</button></div></nav>
+<main><section id="overview"><h2><span class="n">01</span>System overview</h2><p class="lead">Everything funnels through one <code>Runtime</code>. Four front doors (web, CLI, channels, daemon) share the same agent loop, stores, memory and model router. Each project gets its own <em>scope</em> (tools, skills, sandbox, hooks) that is forked from the global registry.</p><div class="card"><svg class="dg" viewBox="0 0 1400 685" width="1400" height="685" xmlns="http://www.w3.org/2000/svg" role="img"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<path class="edge " d="M175.0,89.0 L175.0,119.5 L700.0,119.5 L700.0,150.0" marker-end="url(#arr)"/>
+<path class="edge " d="M510.0,89.0 L510.0,119.5 L700.0,119.5 L700.0,150.0" marker-end="url(#arr)"/>
+<path class="edge " d="M855.0,89.0 L855.0,119.5 L700.0,119.5 L700.0,150.0" marker-end="url(#arr)"/>
+<path class="edge " d="M1215.0,89.0 L1215.0,119.5 L700.0,119.5 L700.0,150.0" marker-end="url(#arr)"/>
+<path class="edge " d="M190.8,202.0 L190.8,225.0 L150.0,225.0 L150.0,270.0" marker-end="url(#arr)"/>
+<path class="edge " d="M485.6,202.0 L485.6,225.0 L470.0,225.0 L470.0,270.0" marker-end="url(#arr)"/>
+<path class="edge " d="M767.0,202.0 L767.0,225.0 L770.0,225.0 L770.0,270.0" marker-end="url(#arr)"/>
+<path class="edge " d="M1021.6,202.0 L1021.6,225.0 L1030.0,225.0 L1030.0,270.0" marker-end="url(#arr)"/>
+<path class="edge " d="M1236.0,202.0 L1236.0,225.0 L1280.0,225.0 L1280.0,270.0" marker-end="url(#arr)"/>
+<path class="edge " d="M379.0,356.0 L379.0,410.0 L302.0,410.0 L302.0,460.0" marker-end="url(#arr)"/>
+<path class="edge " d="M470.0,356.0 L470.0,410.0 L572.0,410.0 L572.0,460.0" marker-end="url(#arr)"/>
+<path class="edge " d="M574.0,356.0 L574.0,420.0 L1190.0,420.0 L1190.0,460.0" marker-end="url(#arr)"/>
+<path class="edge " d="M770.0,356.0 L770.0,395.0 L838.6,395.0 L838.6,460.0" marker-end="url(#arr)"/>
+<path class="edge " d="M1030.0,339.0 L1030.0,395.0 L990.9,395.0 L990.9,460.0" marker-end="url(#arr)"/>
+<path class="edge dash" d="M1211.0,339.0 L1211.0,438.0 L712.0,438.0 L712.0,460.0" marker-end="url(#arr-d)"/>
+<rect class="nd entry" x="25.0" y="20.0" width="300.0" height="69.0" rx="18"/>
+<text class="t b" x="175.0" y="42.0" text-anchor="middle">Web app</text>
+<text class="t" x="175.0" y="59.0" text-anchor="middle">aiohttp REST + WebSocket (loopback)</text>
+<text class="t" x="175.0" y="76.0" text-anchor="middle">chat · files · goals · tasks · ideas</text>
+<rect class="nd entry" x="350.9" y="20.0" width="318.1" height="69.0" rx="18"/>
+<text class="t b" x="510.0" y="42.0" text-anchor="middle">CLI</text>
+<text class="t" x="510.0" y="59.0" text-anchor="middle">cadence chat · run · goals · tasks · memory</text>
+<text class="t" x="510.0" y="76.0" text-anchor="middle">slash commands (/compact /goal /task …)</text>
+<rect class="nd entry" x="705.0" y="20.0" width="300.0" height="69.0" rx="18"/>
+<text class="t b" x="855.0" y="42.0" text-anchor="middle">Channels</text>
+<text class="t" x="855.0" y="59.0" text-anchor="middle">Telegram · WhatsApp bridge</text>
+<text class="t" x="855.0" y="76.0" text-anchor="middle">slash commands + free text → agent</text>
+<rect class="nd entry" x="1059.3" y="20.0" width="311.4" height="69.0" rx="18"/>
+<text class="t b" x="1215.0" y="42.0" text-anchor="middle">Daemon</text>
+<text class="t" x="1215.0" y="59.0" text-anchor="middle">heartbeat tick (≤ 30 s) + wake() events</text>
+<text class="t" x="1215.0" y="76.0" text-anchor="middle">runs with `cadence web` / `cadence daemon`</text>
+<rect class="nd proc" x="30.0" y="150.0" width="1340.0" height="52.0" rx="8"/>
+<text class="t b" x="700.0" y="172.0" text-anchor="middle">Runtime</text>
+<text class="t" x="700.0" y="189.0" text-anchor="middle">wires config · ModelRouter · tool registry (MCP + plugins) · skills · memory · hooks · projects · goals · tasks · ideas · canvas · browser · sandbox</text>
+<rect class="nd proc" x="20.0" y="270.0" width="260.0" height="103.0" rx="8"/>
+<text class="t b" x="150.0" y="292.0" text-anchor="middle">Scope (one per project)</text>
+<text class="t" x="150.0" y="309.0" text-anchor="middle">built-in file + shell tools</text>
+<text class="t" x="150.0" y="326.0" text-anchor="middle">skill tools · canvas · browser</text>
+<text class="t" x="150.0" y="343.0" text-anchor="middle">sandbox · scoped hooks</text>
+<text class="t" x="150.0" y="360.0" text-anchor="middle">skills registry (global + project)</text>
+<rect class="nd proc" x="340.0" y="270.0" width="260.0" height="86.0" rx="8"/>
+<text class="t b" x="470.0" y="292.0" text-anchor="middle">Agent.run()</text>
+<text class="t" x="470.0" y="309.0" text-anchor="middle">streaming tool-use loop; used by</text>
+<text class="t" x="470.0" y="326.0" text-anchor="middle">chat, tasks, subagents,</text>
+<text class="t" x="470.0" y="343.0" text-anchor="middle">channels and the CLI</text>
+<rect class="chip c-big" x="350.0" y="261.0" width="33.2" height="17" rx="8.5"/>
+<text class="chip-t" x="366.6" y="273.4" text-anchor="middle">BIG</text>
+<rect class="nd proc" x="655.0" y="270.0" width="230.0" height="86.0" rx="8"/>
+<text class="t b" x="770.0" y="292.0" text-anchor="middle">TaskRunner</text>
+<text class="t" x="770.0" y="309.0" text-anchor="middle">act → verify → reflect</text>
+<text class="t" x="770.0" y="326.0" text-anchor="middle">retries up to 3×</text>
+<text class="t" x="770.0" y="343.0" text-anchor="middle">one Agent per task</text>
+<rect class="nd proc" x="915.0" y="270.0" width="230.0" height="69.0" rx="8"/>
+<text class="t b" x="1030.0" y="292.0" text-anchor="middle">Planner</text>
+<text class="t" x="1030.0" y="309.0" text-anchor="middle">goal → next 1-2 tasks</text>
+<text class="t" x="1030.0" y="326.0" text-anchor="middle">assess progress 0-100</text>
+<rect class="chip c-big" x="925.0" y="261.0" width="33.2" height="17" rx="8.5"/>
+<text class="chip-t" x="941.6" y="273.4" text-anchor="middle">BIG</text>
+<rect class="nd proc" x="1165.0" y="270.0" width="230.0" height="69.0" rx="8"/>
+<text class="t b" x="1280.0" y="292.0" text-anchor="middle">Ideate + Reflect</text>
+<text class="t" x="1280.0" y="309.0" text-anchor="middle">idea inbox · memory filing</text>
+<text class="t" x="1280.0" y="326.0" text-anchor="middle">lesson consolidation</text>
+<rect class="chip c-big" x="1175.0" y="261.0" width="33.2" height="17" rx="8.5"/>
+<text class="chip-t" x="1191.6" y="273.4" text-anchor="middle">BIG</text>
+<rect class="chip c-small" x="1212.2" y="261.0" width="46.0" height="17" rx="8.5"/>
+<text class="chip-t" x="1235.2" y="273.4" text-anchor="middle">SMALL</text>
+<rect class="nd proc" x="30.0" y="460.0" width="340.0" height="120.0" rx="8"/>
+<text class="t b" x="200.0" y="482.0" text-anchor="middle">ModelRouter</text>
+<text class="t" x="200.0" y="499.0" text-anchor="middle">big → plan · code · tool use · verdicts</text>
+<text class="t" x="200.0" y="516.0" text-anchor="middle">small → compaction · reflection · names</text>
+<text class="t" x="200.0" y="533.0" text-anchor="middle">vision → images and document pages</text>
+<text class="t" x="200.0" y="550.0" text-anchor="middle">embed → memory vectors</text>
+<text class="t" x="200.0" y="567.0" text-anchor="middle">swappable live from Settings</text>
+<rect class="nd store" x="460.0" y="460.0" width="280.0" height="69.0" rx="6"/>
+<path class="nd-line" d="M460.0,468.0 Q600.0,476.0 740.0,468.0"/>
+<text class="t b" x="600.0" y="482.0" text-anchor="middle">MemoryStore</text>
+<text class="t" x="600.0" y="499.0" text-anchor="middle">episodic · semantic · procedural</text>
+<text class="t" x="600.0" y="516.0" text-anchor="middle">hybrid vector + keyword + recency</text>
+<rect class="chip c-embed" x="470.0" y="451.0" width="46.0" height="17" rx="8.5"/>
+<text class="chip-t" x="493.0" y="463.4" text-anchor="middle">EMBED</text>
+<rect class="nd store" x="777.6" y="460.0" width="304.7" height="69.0" rx="6"/>
+<path class="nd-line" d="M777.6,468.0 Q930.0,476.0 1082.3,468.0"/>
+<text class="t b" x="930.0" y="482.0" text-anchor="middle">State stores (JSON)</text>
+<text class="t" x="930.0" y="499.0" text-anchor="middle">tasks · goals · ideas · canvas · projects</text>
+<text class="t" x="930.0" y="516.0" text-anchor="middle">~/.cadence/state/*.json</text>
+<rect class="nd store" x="1103.0" y="460.0" width="290.0" height="86.0" rx="6"/>
+<path class="nd-line" d="M1103.0,468.0 Q1248.0,476.0 1393.0,468.0"/>
+<text class="t b" x="1248.0" y="482.0" text-anchor="middle">Sessions + scratch</text>
+<text class="t" x="1248.0" y="499.0" text-anchor="middle">sessions/&lt;id&gt;.json (messages,</text>
+<text class="t" x="1248.0" y="516.0" text-anchor="middle">summary, todos) · scratch/&lt;id&gt;.json</text>
+<text class="t" x="1248.0" y="533.0" text-anchor="middle">daemon.json</text>
+<rect class="nd note" x="30.0" y="620.0" width="1340.0" height="35.0" rx="8"/>
+<text class="t" x="700.0" y="642.0" text-anchor="middle">Extensions (hot-reloaded from the UI):  skills · Python plugins · MCP servers · lifecycle hooks (shell or Python)</text>
+</svg></div><div class="legend">
+<span><i class="sw" style="background:var(--entry);border-color:var(--entryb)"></i>entry point</span>
+<span><i class="sw" style="background:var(--proc);border-color:var(--procb)"></i>step</span>
+<span><i class="sw d" style="background:var(--decb);border:0"></i>decision</span>
+<span><i class="sw" style="background:var(--store);border-color:var(--storeb)"></i>stored state</span>
+<span><i class="sw" style="background:var(--endc);border-color:var(--endb)"></i>terminal</span>
+<span><i class="sw" style="background:var(--err);border-color:var(--errb)"></i>error / block</span>
+<span><i class="sw" style="background:var(--note);border-color:var(--noteb);border-style:dashed"></i>note</span>
+<span><i class="sw" style="background:var(--ref);border-color:var(--refb);border-style:dotted"></i>see other diagram</span>
+<span style="color:var(--accent)">━ loop-back</span>
+<span><span class="chipx" style="background:var(--big)">BIG</span> planning / coding model</span>
+<span><span class="chipx" style="background:var(--small)">SMALL</span> housekeeping model</span>
+<span><span class="chipx" style="background:var(--vision)">VISION</span></span>
+<span><span class="chipx" style="background:var(--embed)">EMBED</span> embedding model</span>
+<span><span class="chipx" style="background:var(--hook)">HOOK</span> lifecycle hook</span>
+</div></section>
+<section id="chat"><h2><span class="n">02</span>Regular query: one chat turn, end to end</h2><p class="lead">What happens from the moment a message arrives to the final answer, including steering, hooks, memory recall, compaction, the streamed model call, tool execution and the post-turn reflection.</p><div class="card"><svg class="dg" viewBox="0 0 1700 2260" width="1700" height="2260" xmlns="http://www.w3.org/2000/svg" role="img"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="grp loopbox" x="40.0" y="754.0" width="1620.0" height="1390.0" rx="14"/>
+<text class="grp-l" x="54.0" y="772.0">AGENT LOOP  ·  repeats up to max_iterations (40)</text>
+<path class="edge " d="M800.0,72.0 L800.0,87.0 L800.0,102.0" marker-end="url(#arr)"/>
+<path class="edge " d="M648.1,130.5 L526.6,130.5 L405.0,130.5" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="451.8" y="121.5" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="465.8" y="134.5" text-anchor="middle">yes</text>
+<path class="edge " d="M800.0,159.0 L800.0,174.0 L800.0,189.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="789.0" y="157.5" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="800.0" y="170.5" text-anchor="middle">no</text>
+<path class="edge dash" d="M979.2,215.0 L1134.6,215.0 L1290.0,215.0" marker-end="url(#arr-d)"/>
+<path class="edge " d="M800.0,241.0 L800.0,256.0 L800.0,271.0" marker-end="url(#arr)"/>
+<path class="edge " d="M800.0,323.0 L800.0,338.0 L800.0,353.0" marker-end="url(#arr)"/>
+<path class="edge " d="M928.4,381.5 L1109.2,381.5 L1290.0,381.5" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="1004.8" y="372.5" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="1018.8" y="385.5" text-anchor="middle">yes</text>
+<path class="edge " d="M800.0,410.0 L800.0,425.0 L800.0,440.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="789.0" y="408.5" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="800.0" y="421.5" text-anchor="middle">no</text>
+<path class="edge " d="M969.1,474.5 L1129.5,474.5 L1290.0,474.5" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="1017.3" y="465.5" width="64.0" height="17" rx="5"/>
+<text class="lbl" x="1049.3" y="478.5" text-anchor="middle">bad image</text>
+<path class="edge " d="M800.0,509.0 L800.0,524.0 L800.0,539.0" marker-end="url(#arr)"/>
+<path class="edge " d="M800.0,574.0 L800.0,589.0 L800.0,604.0" marker-end="url(#arr)"/>
+<path class="edge dash" d="M1026.1,630.0 L1158.0,630.0 L1290.0,630.0" marker-end="url(#arr-d)"/>
+<path class="edge " d="M800.0,656.0 L800.0,671.0 L800.0,686.0" marker-end="url(#arr)"/>
+<path class="edge " d="M800.0,738.0 L800.0,766.0 L800.0,794.0" marker-end="url(#arr)"/>
+<path class="edge " d="M800.0,829.0 L800.0,844.0 L800.0,859.0" marker-end="url(#arr)"/>
+<path class="edge " d="M978.7,887.5 L1134.3,887.5 L1290.0,887.5" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="1042.5" y="878.5" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="1056.5" y="891.5" text-anchor="middle">yes</text>
+<path class="edge " d="M800.0,916.0 L800.0,931.0 L800.0,946.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="789.0" y="914.5" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="800.0" y="927.5" text-anchor="middle">no</text>
+<path class="edge dash" d="M135.0,130.5 L16.0,130.5 L16.0,972.0 L540.5,972.0" marker-end="url(#arr-d)"/>
+<rect class="lbl-bg" x="90.0" y="963.0" width="220.0" height="17" rx="5"/>
+<text class="lbl" x="200.0" y="976.0" text-anchor="middle">injected before the next model call</text>
+<path class="edge " d="M800.0,998.0 L800.0,1013.0 L800.0,1028.0" marker-end="url(#arr)"/>
+<path class="edge dash" d="M992.6,1054.0 L1141.3,1054.0 L1290.0,1054.0" marker-end="url(#arr-d)"/>
+<path class="edge " d="M800.0,1080.0 L800.0,1095.0 L800.0,1110.0" marker-end="url(#arr)"/>
+<path class="edge dash" d="M1019.3,1136.0 L1146.8,1136.0 L1274.2,1136.0" marker-end="url(#arr-d)"/>
+<path class="edge " d="M800.0,1162.0 L800.0,1177.0 L800.0,1192.0" marker-end="url(#arr)"/>
+<path class="edge " d="M800.0,1261.0 L800.0,1276.0 L800.0,1291.0" marker-end="url(#arr)"/>
+<path class="edge dash" d="M952.3,1317.0 L1121.2,1317.0 L1290.0,1317.0" marker-end="url(#arr-d)"/>
+<path class="edge " d="M800.0,1343.0 L800.0,1378.0 L800.0,1413.0" marker-end="url(#arr)"/>
+<path class="edge " d="M952.3,1335.2 L1170.0,1335.2 L1170.0,1434.0 L1290.0,1434.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="1026.2" y="1326.2" width="70.0" height="17" rx="5"/>
+<text class="lbl" x="1061.2" y="1339.2" text-anchor="middle">on failure</text>
+<path class="edge " d="M800.0,1448.0 L800.0,1463.0 L800.0,1478.0" marker-end="url(#arr)"/>
+<path class="edge " d="M671.6,1506.5 L533.3,1506.5 L395.0,1506.5" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="591.5" y="1497.5" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="602.5" y="1510.5" text-anchor="middle">no</text>
+<path class="edge " d="M270.0,1469.5 L270.0,1440.5 L270.0,1411.5" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="256.0" y="1446.0" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="270.0" y="1459.0" text-anchor="middle">yes</text>
+<path class="edge loop" d="M100.9,1385.5 L26.0,1385.5 L26.0,811.5 L650.0,811.5" marker-end="url(#arr-a)"/>
+<rect class="lbl-bg" x="100.0" y="802.5" width="100.0" height="17" rx="5"/>
+<text class="lbl" x="150.0" y="815.5" text-anchor="middle">retry iteration</text>
+<path class="edge " d="M270.0,1543.5 L270.0,1563.5 L270.0,1583.5" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="259.0" y="1544.5" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="270.0" y="1557.5" text-anchor="middle">no</text>
+<path class="edge " d="M270.0,1652.5 L270.0,1669.5 L270.0,1686.5" marker-end="url(#arr)"/>
+<path class="edge " d="M270.0,1755.5 L270.0,1772.5 L270.0,1789.5" marker-end="url(#arr)"/>
+<path class="edge " d="M800.0,1535.0 L800.0,1552.0 L800.0,1569.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="786.0" y="1534.5" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="800.0" y="1547.5" text-anchor="middle">yes</text>
+<path class="edge dash" d="M1029.4,1595.0 L1155.1,1595.0 L1280.8,1595.0" marker-end="url(#arr-d)"/>
+<path class="edge " d="M800.0,1621.0 L800.0,1636.0 L800.0,1651.0" marker-end="url(#arr)"/>
+<path class="edge " d="M800.0,1703.0 L800.0,1718.0 L800.0,1733.0" marker-end="url(#arr)"/>
+<path class="edge " d="M985.3,1761.5 L1137.7,1761.5 L1290.0,1761.5" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="1047.5" y="1752.5" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="1061.5" y="1765.5" text-anchor="middle">yes</text>
+<path class="edge " d="M800.0,1790.0 L800.0,1805.0 L800.0,1820.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="789.0" y="1788.5" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="800.0" y="1801.5" text-anchor="middle">no</text>
+<path class="edge " d="M800.0,1872.0 L800.0,1887.0 L800.0,1902.0" marker-end="url(#arr)"/>
+<path class="edge " d="M800.0,1954.0 L800.0,1969.0 L800.0,1984.0" marker-end="url(#arr)"/>
+<path class="edge " d="M800.0,2036.0 L800.0,2051.0 L800.0,2066.0" marker-end="url(#arr)"/>
+<path class="edge " d="M1460.0,1787.5 L1460.0,2092.0 L955.7,2092.0" marker-end="url(#arr)"/>
+<path class="edge loop" d="M955.7,2081.6 L1235.0,2081.6 L1235.0,811.5 L950.0,811.5" marker-end="url(#arr-a)"/>
+<rect class="lbl-bg" x="1188.0" y="1005.0" width="94.0" height="17" rx="5"/>
+<text class="lbl" x="1235.0" y="1018.0" text-anchor="middle">next iteration</text>
+<rect class="nd entry" x="584.0" y="20.0" width="432.0" height="52.0" rx="18"/>
+<text class="t b" x="800.0" y="42.0" text-anchor="middle">User message</text>
+<text class="t" x="800.0" y="59.0" text-anchor="middle">web chat · CLI · Telegram/WhatsApp  (+ images / attachments)</text>
+<polygon class="nd dec" points="800.0,102.0 951.9,130.5 800.0,159.0 648.1,130.5"/>
+<text class="t b" x="800.0" y="135.0" text-anchor="middle">Session already running a turn?</text>
+<rect class="nd proc" x="135.0" y="96.0" width="270.0" height="69.0" rx="8"/>
+<text class="t b" x="270.0" y="118.0" text-anchor="middle">steer(text)</text>
+<text class="t" x="270.0" y="135.0" text-anchor="middle">queued on the running agent;</text>
+<text class="t" x="270.0" y="152.0" text-anchor="middle">the UI shows the steering note</text>
+<rect class="nd proc" x="620.9" y="189.0" width="358.3" height="52.0" rx="8"/>
+<text class="t b" x="800.0" y="211.0" text-anchor="middle">Start _turn()</text>
+<text class="t" x="800.0" y="228.0" text-anchor="middle">daemon.user_turns += 1 · broadcast &#x27;turn started&#x27;</text>
+<rect class="nd note" x="1290.0" y="189.0" width="340.0" height="52.0" rx="8"/>
+<text class="t" x="1460.0" y="211.0" text-anchor="middle">While user_turns &gt; 0 the daemon only</text>
+<text class="t" x="1460.0" y="228.0" text-anchor="middle">starts user-sourced or priority-5 tasks</text>
+<rect class="nd proc" x="597.4" y="271.0" width="405.2" height="52.0" rx="8"/>
+<text class="t b" x="800.0" y="293.0" text-anchor="middle">Agent.run(message, images)</text>
+<text class="t" x="800.0" y="310.0" text-anchor="middle">clear cancel flag · hook session_start (first turn only)</text>
+<polygon class="nd dec" points="800.0,353.0 928.4,381.5 800.0,410.0 671.6,381.5"/>
+<text class="t b" x="800.0" y="386.0" text-anchor="middle">Hook user_prompt blocks?</text>
+<rect class="chip c-hook" x="681.6" y="344.0" width="39.6" height="17" rx="8.5"/>
+<text class="chip-t" x="701.4" y="356.4" text-anchor="middle">HOOK</text>
+<rect class="nd err" x="1290.0" y="347.0" width="340.0" height="69.0" rx="8"/>
+<text class="t b" x="1460.0" y="369.0" text-anchor="middle">error event</text>
+<text class="t" x="1460.0" y="386.0" text-anchor="middle">&#x27;prompt blocked by hook: &lt;reason&gt;&#x27;</text>
+<text class="t" x="1460.0" y="403.0" text-anchor="middle">(exit code 2 from a shell hook)</text>
+<rect class="nd proc" x="630.9" y="440.0" width="338.2" height="69.0" rx="8"/>
+<text class="t b" x="800.0" y="462.0" text-anchor="middle">Build message content</text>
+<text class="t" x="800.0" y="479.0" text-anchor="middle">hook stdout appended as [context from hooks]</text>
+<text class="t" x="800.0" y="496.0" text-anchor="middle">text + images → image_url parts (≤ 10 MB each)</text>
+<rect class="nd err" x="1290.0" y="448.5" width="340.0" height="52.0" rx="8"/>
+<text class="t b" x="1460.0" y="470.5" text-anchor="middle">error: cannot attach image</text>
+<text class="t" x="1460.0" y="487.5" text-anchor="middle">(unreadable / too large / bad type)</text>
+<rect class="nd proc" x="714.6" y="539.0" width="170.7" height="35.0" rx="8"/>
+<text class="t" x="800.0" y="561.0" text-anchor="middle">ctx.add(user message)</text>
+<rect class="nd proc" x="574.0" y="604.0" width="452.1" height="52.0" rx="8"/>
+<text class="t b" x="800.0" y="626.0" text-anchor="middle">_recall(message)</text>
+<text class="t" x="800.0" y="643.0" text-anchor="middle">memory.asearch(k=5, project) → &#x27;Relevant memory&#x27; for the prompt</text>
+<rect class="chip c-embed" x="584.0" y="595.0" width="46.0" height="17" rx="8.5"/>
+<text class="chip-t" x="607.0" y="607.4" text-anchor="middle">EMBED</text>
+<rect class="nd ref" x="1290.0" y="604.0" width="340.0" height="52.0" rx="8"/>
+<text class="t b" x="1460.0" y="626.0" text-anchor="middle">→ Memory diagram: hybrid retrieval,</text>
+<text class="t" x="1460.0" y="643.0" text-anchor="middle">keyword fallback if the embedder is down</text>
+<rect class="nd proc" x="607.5" y="686.0" width="385.1" height="52.0" rx="8"/>
+<text class="t b" x="800.0" y="708.0" text-anchor="middle">schemas = registry.schemas()</text>
+<text class="t" x="800.0" y="725.0" text-anchor="middle">tool-definition tokens are counted on every iteration</text>
+<rect class="nd proc" x="650.0" y="794.0" width="300.0" height="35.0" rx="8"/>
+<text class="t" x="800.0" y="816.0" text-anchor="middle">Iteration i of max_iterations (40)</text>
+<polygon class="nd dec" points="800.0,859.0 978.7,887.5 800.0,916.0 621.4,887.5"/>
+<text class="t b" x="800.0" y="892.0" text-anchor="middle">Interrupted? (Esc, /stop, ws interrupt)</text>
+<rect class="nd end" x="1290.0" y="861.5" width="340.0" height="52.0" rx="18"/>
+<text class="t b" x="1460.0" y="883.5" text-anchor="middle">emit &#x27;interrupted&#x27; → return</text>
+<text class="t" x="1460.0" y="900.5" text-anchor="middle">(partial work stays in context)</text>
+<rect class="nd proc" x="540.5" y="946.0" width="519.1" height="52.0" rx="8"/>
+<text class="t b" x="800.0" y="968.0" text-anchor="middle">Drain steering queue</text>
+<text class="t" x="800.0" y="985.0" text-anchor="middle">each note → user msg &#x27;[steering from user — adjust course accordingly] …&#x27;</text>
+<rect class="nd proc" x="607.5" y="1028.0" width="385.1" height="52.0" rx="8"/>
+<text class="t b" x="800.0" y="1050.0" text-anchor="middle">system_prompt()</text>
+<text class="t" x="800.0" y="1067.0" text-anchor="middle">weighted sections fitted to 40% of the context window</text>
+<rect class="nd ref" x="1290.0" y="1028.0" width="340.0" height="52.0" rx="8"/>
+<text class="t b" x="1460.0" y="1050.0" text-anchor="middle">→ Context diagram: what goes into the</text>
+<text class="t" x="1460.0" y="1067.0" text-anchor="middle">system prompt and what is trimmed first</text>
+<rect class="nd proc" x="580.6" y="1110.0" width="438.7" height="52.0" rx="8"/>
+<text class="t b" x="800.0" y="1132.0" text-anchor="middle">maybe_compact(system, schema_tokens)</text>
+<text class="t" x="800.0" y="1149.0" text-anchor="middle">runs before every model call; only acts above the 70% trigger</text>
+<rect class="chip c-small" x="590.6" y="1101.0" width="46.0" height="17" rx="8.5"/>
+<text class="chip-t" x="613.6" y="1113.4" text-anchor="middle">SMALL</text>
+<rect class="nd ref" x="1274.2" y="1110.0" width="371.7" height="52.0" rx="8"/>
+<text class="t b" x="1460.0" y="1132.0" text-anchor="middle">→ Compaction diagram: shrink → distill → fold</text>
+<text class="t" x="1460.0" y="1149.0" text-anchor="middle">→ emergency; &#x27;compaction&#x27; events drive the UI meter</text>
+<rect class="nd proc" x="604.1" y="1192.0" width="391.8" height="69.0" rx="8"/>
+<text class="t b" x="800.0" y="1214.0" text-anchor="middle">ctx.build(system)</text>
+<text class="t" x="800.0" y="1231.0" text-anchor="middle">system + &#x27;## Conversation summary&#x27; (if any) + messages</text>
+<text class="t" x="800.0" y="1248.0" text-anchor="middle">emit status {iteration, tokens, window}</text>
+<rect class="nd proc" x="647.6" y="1291.0" width="304.7" height="52.0" rx="8"/>
+<text class="t b" x="800.0" y="1313.0" text-anchor="middle">big.complete(messages, tool schemas)</text>
+<text class="t" x="800.0" y="1330.0" text-anchor="middle">streamed over SSE; cancellable mid-stream</text>
+<rect class="chip c-big" x="657.6" y="1282.0" width="33.2" height="17" rx="8.5"/>
+<text class="chip-t" x="674.2" y="1294.4" text-anchor="middle">BIG</text>
+<rect class="nd note" x="1290.0" y="1282.5" width="340.0" height="69.0" rx="8"/>
+<text class="t" x="1460.0" y="1304.5" text-anchor="middle">deltas → events</text>
+<text class="t" x="1460.0" y="1321.5" text-anchor="middle">content → token · reasoning → thinking</text>
+<text class="t" x="1460.0" y="1338.5" text-anchor="middle">tool_args of canvas_write → live document</text>
+<rect class="nd proc" x="697.9" y="1413.0" width="204.2" height="35.0" rx="8"/>
+<text class="t" x="800.0" y="1435.0" text-anchor="middle">ctx.add(assistant message)</text>
+<rect class="nd err" x="1290.0" y="1408.0" width="340.0" height="52.0" rx="8"/>
+<text class="t b" x="1460.0" y="1430.0" text-anchor="middle">LLMError (server down, HTTP ≥ 400)</text>
+<text class="t" x="1460.0" y="1447.0" text-anchor="middle">→ error event, turn ends</text>
+<polygon class="nd dec" points="800.0,1478.0 928.4,1506.5 800.0,1535.0 671.6,1506.5"/>
+<text class="t b" x="800.0" y="1511.0" text-anchor="middle">Tool calls in the reply?</text>
+<polygon class="nd dec" points="270.0,1469.5 395.0,1506.5 270.0,1543.5 145.0,1506.5"/>
+<text class="t b" x="270.0" y="1502.5" text-anchor="middle">Reply empty and</text>
+<text class="t" x="270.0" y="1519.5" text-anchor="middle">nudges used &lt; 2?</text>
+<rect class="nd proc" x="100.9" y="1359.5" width="338.2" height="52.0" rx="8"/>
+<text class="t b" x="270.0" y="1381.5" text-anchor="middle">ctx.add(user: &#x27;Your last reply was empty.</text>
+<text class="t" x="270.0" y="1398.5" text-anchor="middle">Continue the task or give your final report.&#x27;)</text>
+<rect class="nd end" x="134.4" y="1583.5" width="271.2" height="69.0" rx="18"/>
+<text class="t b" x="270.0" y="1605.5" text-anchor="middle">Final answer</text>
+<text class="t" x="270.0" y="1622.5" text-anchor="middle">save_session() · hook stop</text>
+<text class="t" x="270.0" y="1639.5" text-anchor="middle">emit message_done {text, iterations}</text>
+<rect class="nd proc" x="80.0" y="1686.5" width="380.0" height="69.0" rx="8"/>
+<text class="t b" x="270.0" y="1708.5" text-anchor="middle">Turn epilogue (web)</text>
+<text class="t" x="270.0" y="1725.5" text-anchor="middle">user_turns −= 1 · wake daemon · close canvas streams</text>
+<text class="t" x="270.0" y="1742.5" text-anchor="middle">save_session · broadcast &#x27;turn finished&#x27;</text>
+<rect class="nd proc" x="60.0" y="1789.5" width="420.0" height="69.0" rx="8"/>
+<text class="t b" x="270.0" y="1811.5" text-anchor="middle">reflect_agent() in the background</text>
+<text class="t" x="270.0" y="1828.5" text-anchor="middle">episodic summary · semantic facts · procedural lessons</text>
+<text class="t" x="270.0" y="1845.5" text-anchor="middle">up to 3 follow-up ideas → inbox (if reflect_after_turns)</text>
+<rect class="chip c-small" x="70.0" y="1780.5" width="46.0" height="17" rx="8.5"/>
+<text class="chip-t" x="93.0" y="1792.9" text-anchor="middle">SMALL</text>
+<rect class="nd proc" x="570.6" y="1569.0" width="458.8" height="52.0" rx="8"/>
+<text class="t b" x="800.0" y="1591.0" text-anchor="middle">emit tool_call events → execute</text>
+<text class="t" x="800.0" y="1608.0" text-anchor="middle">all calls read-only → asyncio.gather (parallel); else sequential</text>
+<rect class="nd note" x="1280.8" y="1569.0" width="358.3" height="52.0" rx="8"/>
+<text class="t" x="1460.0" y="1591.0" text-anchor="middle">Interrupt while tools run: every call is answered</text>
+<text class="t" x="1460.0" y="1608.0" text-anchor="middle">&#x27;ERROR: interrupted by user&#x27; and the turn ends</text>
+<rect class="nd proc" x="620.9" y="1651.0" width="358.3" height="52.0" rx="8"/>
+<text class="t b" x="800.0" y="1673.0" text-anchor="middle">Per call: parse JSON arguments</text>
+<text class="t" x="800.0" y="1690.0" text-anchor="middle">invalid JSON → &#x27;ERROR … re-issue with valid JSON&#x27;</text>
+<polygon class="nd dec" points="800.0,1733.0 985.3,1761.5 800.0,1790.0 614.6,1761.5"/>
+<text class="t b" x="800.0" y="1766.0" text-anchor="middle">Hook pre_tool blocks? (glob on tool name)</text>
+<rect class="chip c-hook" x="624.6" y="1724.0" width="39.6" height="17" rx="8.5"/>
+<text class="chip-t" x="644.4" y="1736.4" text-anchor="middle">HOOK</text>
+<rect class="nd err" x="1290.0" y="1735.5" width="340.0" height="52.0" rx="8"/>
+<text class="t b" x="1460.0" y="1757.5" text-anchor="middle">result = &#x27;ERROR: blocked by hook: &lt;reason&gt;.</text>
+<text class="t" x="1460.0" y="1774.5" text-anchor="middle">Choose a different approach.&#x27;</text>
+<rect class="nd proc" x="574.0" y="1820.0" width="452.1" height="52.0" rx="8"/>
+<text class="t b" x="800.0" y="1842.0" text-anchor="middle">registry.call(name, args, timeout 120 s)</text>
+<text class="t" x="800.0" y="1859.0" text-anchor="middle">builtin · skill · canvas · browser · MCP · plugin · agent tools</text>
+<rect class="nd proc" x="641.0" y="1902.0" width="318.1" height="52.0" rx="8"/>
+<text class="t b" x="800.0" y="1924.0" text-anchor="middle">Hook post_tool</text>
+<text class="t" x="800.0" y="1941.0" text-anchor="middle">stdout appended to the result as &#x27;[hook] …&#x27;</text>
+<rect class="chip c-hook" x="651.0" y="1893.0" width="39.6" height="17" rx="8.5"/>
+<text class="chip-t" x="670.8" y="1905.4" text-anchor="middle">HOOK</text>
+<rect class="nd proc" x="540.5" y="1984.0" width="519.1" height="52.0" rx="8"/>
+<text class="t b" x="800.0" y="2006.0" text-anchor="middle">_guard_repeats</text>
+<text class="t" x="800.0" y="2023.0" text-anchor="middle">same name + arguments 3× in a row → append WARNING &#x27;change your approach&#x27;</text>
+<rect class="nd proc" x="644.3" y="2066.0" width="311.4" height="52.0" rx="8"/>
+<text class="t b" x="800.0" y="2088.0" text-anchor="middle">truncate to tool_output_limit (8000 chars)</text>
+<text class="t" x="800.0" y="2105.0" text-anchor="middle">ctx.add(role=tool) → emit tool_result</text>
+<rect class="nd end" x="429.9" y="2178.0" width="740.2" height="52.0" rx="18"/>
+<text class="t b" x="800.0" y="2200.0" text-anchor="middle">Loop exhausted (40 iterations)</text>
+<text class="t" x="800.0" y="2217.0" text-anchor="middle">save_session · message_done &#x27;Stopped: reached the iteration limit. Progress is saved; continue to resume.&#x27;</text>
+</svg></div></section>
+<section id="context"><h2><span class="n">03</span>Context window: what fills it and how the system prompt is fitted</h2><p class="lead">The system prompt is capped at 40% of the window. When it does not fit, the lowest-weight sections are halved and then dropped; the project's instructions and the user's own task list survive longest.</p><div class="card"><svg class="dg" viewBox="0 0 1400 1184" width="1400" height="1184" xmlns="http://www.w3.org/2000/svg" role="img"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="seg seg-sys" x="70.0" y="64.0" width="252.0" height="44.0" rx="14"/>
+<rect class="seg seg-tool" x="322.0" y="64.0" width="88.2" height="44.0" rx="14"/>
+<rect class="seg seg-sum" x="410.2" y="64.0" width="113.4" height="44.0" rx="14"/>
+<rect class="seg seg-old" x="523.6" y="64.0" width="252.0" height="44.0" rx="14"/>
+<rect class="seg seg-new" x="775.6" y="64.0" width="176.4" height="44.0" rx="14"/>
+<rect class="seg seg-free" x="952.0" y="64.0" width="378.0" height="44.0" rx="14"/>
+<rect class="mk" x="573.0" y="104.0" width="2.0" height="36.0" rx="14"/>
+<rect class="mk mk-a" x="951.0" y="104.0" width="2.0" height="36.0" rx="14"/>
+<rect class="mk" x="1140.0" y="104.0" width="2.0" height="54.0" rx="14"/>
+<rect class="mk mk-r" x="1228.2" y="104.0" width="2.0" height="36.0" rx="14"/>
+<path class="edge " d="M360.0,600.0 L360.0,615.0 L360.0,630.0" marker-end="url(#arr)"/>
+<path class="edge " d="M360.0,682.0 L360.0,697.0 L360.0,712.0" marker-end="url(#arr)"/>
+<path class="edge " d="M468.3,740.5 L569.1,740.5 L670.0,740.5" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="605.6" y="731.5" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="619.6" y="744.5" text-anchor="middle">yes</text>
+<path class="edge " d="M860.0,775.0 L860.0,790.0 L860.0,805.0" marker-end="url(#arr)"/>
+<path class="edge " d="M968.3,833.5 L1041.4,833.5 L1114.4,833.5" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="990.8" y="824.5" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="1004.8" y="837.5" text-anchor="middle">yes</text>
+<path class="edge " d="M360.0,769.0 L360.0,845.5 L360.0,922.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="349.0" y="798.2" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="360.0" y="811.2" text-anchor="middle">no</text>
+<path class="edge " d="M860.0,862.0 L860.0,948.0 L560.0,948.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="699.0" y="939.0" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="710.0" y="952.0" text-anchor="middle">no</text>
+<path class="edge " d="M1250.0,868.0 L1250.0,976.0 L560.0,976.0 L560.0,948.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="858.0" y="967.0" width="94.0" height="17" rx="5"/>
+<text class="lbl" x="905.0" y="980.0" text-anchor="middle">after dropping</text>
+<rect class="nd proc" x="120.0" y="236.0" width="480.0" height="35.0" rx="8"/>
+<text class="t" x="360.0" y="258.0" text-anchor="middle">Base instructions + workspace path</text>
+<rect class="nd proc" x="120.0" y="283.0" width="480.0" height="35.0" rx="8"/>
+<text class="t" x="360.0" y="305.0" text-anchor="middle">Project: name, path, description, standing instructions</text>
+<rect class="nd proc" x="120.0" y="330.0" width="480.0" height="35.0" rx="8"/>
+<text class="t" x="360.0" y="352.0" text-anchor="middle">SOUL.md · AGENTS.md · global SOUL.md (each ≤ 6000 chars)</text>
+<rect class="nd proc" x="120.0" y="377.0" width="480.0" height="35.0" rx="8"/>
+<text class="t" x="360.0" y="399.0" text-anchor="middle">Current task list (todo_write)</text>
+<rect class="nd proc" x="120.0" y="424.0" width="480.0" height="35.0" rx="8"/>
+<text class="t" x="360.0" y="446.0" text-anchor="middle">Relevant memory recalled for this message (k = 5)</text>
+<rect class="nd proc" x="120.0" y="471.0" width="480.0" height="35.0" rx="8"/>
+<text class="t" x="360.0" y="493.0" text-anchor="middle">Shared surfaces: canvas + browser hints</text>
+<rect class="nd proc" x="120.0" y="518.0" width="480.0" height="35.0" rx="8"/>
+<text class="t" x="360.0" y="540.0" text-anchor="middle">Scratchpad notes (last 2500 chars)</text>
+<rect class="nd proc" x="120.0" y="565.0" width="480.0" height="35.0" rx="8"/>
+<text class="t" x="360.0" y="587.0" text-anchor="middle">Available skills index  (name: description)</text>
+<rect class="nd proc" x="207.7" y="630.0" width="304.7" height="52.0" rx="8"/>
+<text class="t b" x="360.0" y="652.0" text-anchor="middle">fit_by_weight(parts, budget)</text>
+<text class="t" x="360.0" y="669.0" text-anchor="middle">budget = context_window × 0.4 × 3.5 chars</text>
+<polygon class="nd dec" points="360.0,712.0 468.3,740.5 360.0,769.0 251.7,740.5"/>
+<text class="t b" x="360.0" y="745.0" text-anchor="middle">Total over budget?</text>
+<rect class="nd proc" x="670.0" y="706.0" width="380.0" height="69.0" rx="8"/>
+<text class="t b" x="860.0" y="728.0" text-anchor="middle">Stage 1 · halve</text>
+<text class="t" x="860.0" y="745.0" text-anchor="middle">lowest weight first (ties: later section first):</text>
+<text class="t" x="860.0" y="762.0" text-anchor="middle">sections &gt; 800 chars cut to half + &#x27;…(trimmed)&#x27;</text>
+<polygon class="nd dec" points="860.0,805.0 968.3,833.5 860.0,862.0 751.7,833.5"/>
+<text class="t b" x="860.0" y="838.0" text-anchor="middle">Still over budget?</text>
+<rect class="nd proc" x="1114.4" y="799.0" width="271.2" height="69.0" rx="8"/>
+<text class="t b" x="1250.0" y="821.0" text-anchor="middle">Stage 2 · drop</text>
+<text class="t" x="1250.0" y="838.0" text-anchor="middle">lowest weight first: section emptied</text>
+<text class="t" x="1250.0" y="855.0" text-anchor="middle">weight ≥ 9 is never touched</text>
+<rect class="nd end" x="160.0" y="922.0" width="400.0" height="52.0" rx="18"/>
+<text class="t b" x="360.0" y="944.0" text-anchor="middle">System prompt ready</text>
+<text class="t" x="360.0" y="961.0" text-anchor="middle">+ &#x27;## Conversation summary&#x27; appended by ctx.build()</text>
+<rect class="nd note" x="680.0" y="994.0" width="640.0" height="52.0" rx="8"/>
+<text class="t" x="1000.0" y="1016.0" text-anchor="middle">Why weights: instructions and the user&#x27;s own task list outlive the skills index;</text>
+<text class="t" x="1000.0" y="1033.0" text-anchor="middle">memory and scratchpad are trimmed before project instructions.</text>
+<rect class="nd note" x="825.0" y="250.0" width="470.0" height="188.0" rx="8"/>
+<text class="t" x="1060.0" y="272.0" text-anchor="middle">Where each section comes from</text>
+<text class="t" x="1060.0" y="289.0" text-anchor="middle">base: SYSTEM_PROMPT template (agent.py)</text>
+<text class="t" x="1060.0" y="306.0" text-anchor="middle">project: Scope.instructions() from the project&#x27;s</text>
+<text class="t" x="1060.0" y="323.0" text-anchor="middle">  name, description and standing instructions</text>
+<text class="t" x="1060.0" y="340.0" text-anchor="middle">SOUL.md / AGENTS.md: workspace and ~/.cadence</text>
+<text class="t" x="1060.0" y="357.0" text-anchor="middle">task list: agent.todos (todo_write tool)</text>
+<text class="t" x="1060.0" y="374.0" text-anchor="middle">memory: _recall() hits for the latest user message</text>
+<text class="t" x="1060.0" y="391.0" text-anchor="middle">surfaces: only if canvas_write / browser_open exist</text>
+<text class="t" x="1060.0" y="408.0" text-anchor="middle">scratchpad: scratchpad_set notes (per session)</text>
+<text class="t" x="1060.0" y="425.0" text-anchor="middle">skills: SkillRegistry.index()</text>
+<rect class="nd note" x="30.0" y="1102.0" width="1060.0" height="52.0" rx="8"/>
+<text class="t" x="560.0" y="1124.0" text-anchor="middle">Token estimate = chars / 3.6 per text part · 1100 per image · +4 per message · tool-call name + arguments</text>
+<text class="t" x="560.0" y="1141.0" text-anchor="middle">usage = tokens(system + summary + messages) + tool-schema tokens;   pressure = usage / window</text>
+<text class="cap-b" x="70.0" y="30.0" text-anchor="start">The context window on every model call  (default big.context_window = 32,768 tokens; bar is illustrative, markers are exact)</text>
+<text class="seg-t" x="196.0" y="91.0" text-anchor="middle">System prompt  (≤ 40%)</text>
+<text class="seg-t" x="366.1" y="91.0" text-anchor="middle">Tools</text>
+<text class="seg-t" x="466.9" y="91.0" text-anchor="middle">Summary</text>
+<text class="seg-t" x="649.6" y="91.0" text-anchor="middle">Older messages (compactable)</text>
+<text class="seg-t" x="863.8" y="91.0" text-anchor="middle">Protected tail (≥ 8)</text>
+<text class="seg-t seg-t-d" x="1141.0" y="91.0" text-anchor="middle">Headroom for the reply</text>
+<text class="cap" x="574.0" y="148.0" text-anchor="middle">40% compact target</text>
+<text class="cap" x="952.0" y="148.0" text-anchor="middle">70% compaction trigger</text>
+<text class="cap" x="1141.0" y="166.0" text-anchor="middle">85% emergency floor</text>
+<text class="cap" x="1229.2" y="148.0" text-anchor="middle">92% emergency</text>
+<text class="cap-b" x="40.0" y="218.0" text-anchor="start">A · System prompt assembly  (Agent.system_prompt)</text>
+<text class="wt wt-hi" x="108.0" y="258.5" text-anchor="end">weight 10</text>
+<text class="wt wt-hi" x="108.0" y="305.5" text-anchor="end">weight 9</text>
+<text class="wt" x="108.0" y="352.5" text-anchor="end">weight 8</text>
+<text class="wt" x="108.0" y="399.5" text-anchor="end">weight 8</text>
+<text class="wt" x="108.0" y="446.5" text-anchor="end">weight 6</text>
+<text class="wt" x="108.0" y="493.5" text-anchor="end">weight 5</text>
+<text class="wt" x="108.0" y="540.5" text-anchor="end">weight 5</text>
+<text class="wt" x="108.0" y="587.5" text-anchor="end">weight 4</text>
+<text class="cap-b" x="40.0" y="1086.0" text-anchor="start">B · What is counted</text>
+</svg></div></section>
+<section id="compaction"><h2><span class="n">04</span>Context window: compaction pipeline</h2><p class="lead">Runs before every model call. Nothing happens until usage crosses 70%; then three escalating stages bring it down to 40%, with an emergency trim if even that is not enough.</p><div class="card"><svg class="dg" viewBox="0 0 1400 993" width="1400" height="993" xmlns="http://www.w3.org/2000/svg" role="img"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<path class="edge " d="M470.0,72.0 L470.0,87.0 L470.0,102.0" marker-end="url(#arr)"/>
+<path class="edge " d="M591.7,130.5 L740.9,130.5 L890.0,130.5" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="652.3" y="121.5" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="666.3" y="134.5" text-anchor="middle">yes</text>
+<path class="edge " d="M470.0,159.0 L470.0,176.0 L470.0,193.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="459.0" y="158.5" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="470.0" y="171.5" text-anchor="middle">no</text>
+<path class="edge " d="M470.0,262.0 L470.0,277.0 L470.0,292.0" marker-end="url(#arr)"/>
+<path class="edge " d="M470.0,349.0 L470.0,366.0 L470.0,383.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="459.0" y="348.5" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="470.0" y="361.5" text-anchor="middle">no</text>
+<path class="edge " d="M470.0,469.0 L470.0,484.0 L470.0,499.0" marker-end="url(#arr)"/>
+<path class="edge " d="M470.0,556.0 L470.0,573.0 L470.0,590.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="459.0" y="555.5" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="470.0" y="568.5" text-anchor="middle">no</text>
+<path class="edge " d="M470.0,693.0 L470.0,708.0 L470.0,723.0" marker-end="url(#arr)"/>
+<path class="edge loop" d="M294.7,751.5 L60.0,751.5 L60.0,641.5 L166.9,641.5" marker-end="url(#arr-a)"/>
+<rect class="lbl-bg" x="76.0" y="742.5" width="148.0" height="17" rx="5"/>
+<text class="lbl" x="150.0" y="755.5" text-anchor="middle">no: fold the next chunk</text>
+<path class="edge " d="M470.0,780.0 L470.0,797.0 L470.0,814.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="456.0" y="779.5" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="470.0" y="792.5" text-anchor="middle">yes</text>
+<path class="edge " d="M611.8,842.5 L728.4,842.5 L845.0,842.5" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="656.1" y="833.5" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="670.1" y="846.5" text-anchor="middle">yes</text>
+<path class="edge " d="M470.0,871.0 L470.0,891.0 L470.0,911.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="459.0" y="872.0" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="470.0" y="885.0" text-anchor="middle">no</text>
+<path class="edge " d="M1010.0,885.5 L1010.0,937.0 L750.0,937.0" marker-end="url(#arr)"/>
+<path class="edge dash" d="M581.7,320.5 L800.0,320.5 L800.0,927.0 L750.0,927.0 L750.0,937.0" marker-end="url(#arr-d)"/>
+<rect class="lbl-bg" x="643.8" y="311.5" width="94.0" height="17" rx="5"/>
+<text class="lbl" x="690.8" y="324.5" text-anchor="middle">yes: stop here</text>
+<path class="edge dash" d="M581.7,527.5 L836.0,527.5 L836.0,939.0 L750.0,939.0 L750.0,937.0" marker-end="url(#arr-d)"/>
+<rect class="lbl-bg" x="661.8" y="518.5" width="94.0" height="17" rx="5"/>
+<text class="lbl" x="708.8" y="531.5" text-anchor="middle">yes: stop here</text>
+<rect class="nd entry" x="260.0" y="20.0" width="420.0" height="52.0" rx="18"/>
+<text class="t b" x="470.0" y="42.0" text-anchor="middle">Start of every loop iteration</text>
+<text class="t" x="470.0" y="59.0" text-anchor="middle">usage = tokens(system + summary + messages) + tool schemas</text>
+<polygon class="nd dec" points="470.0,102.0 591.7,130.5 470.0,159.0 348.3,130.5"/>
+<text class="t b" x="470.0" y="135.0" text-anchor="middle">usage ≤ 70% of window?</text>
+<rect class="nd end" x="890.0" y="104.5" width="240.0" height="52.0" rx="18"/>
+<text class="t b" x="1010.0" y="126.5" text-anchor="middle">No compaction</text>
+<text class="t" x="1010.0" y="143.5" text-anchor="middle">(the common case)</text>
+<rect class="nd proc" x="190.0" y="193.0" width="560.0" height="69.0" rx="8"/>
+<text class="t b" x="470.0" y="215.0" text-anchor="middle">Stage 1 · SHRINK  (deterministic, no model)</text>
+<text class="t" x="470.0" y="232.0" text-anchor="middle">old tool outputs longer than max(600, tool_output_limit/4) = 2000 chars</text>
+<text class="t" x="470.0" y="249.0" text-anchor="middle">→ keep head + tail, middle replaced by &#x27;…[N chars omitted by compaction]…&#x27;</text>
+<polygon class="nd dec" points="470.0,292.0 581.7,320.5 470.0,349.0 358.4,320.5"/>
+<text class="t b" x="470.0" y="325.0" text-anchor="middle">usage ≤ 40% target?</text>
+<rect class="nd proc" x="190.0" y="383.0" width="560.0" height="86.0" rx="8"/>
+<text class="t b" x="470.0" y="405.0" text-anchor="middle">Stage 2 · DISTILL</text>
+<text class="t" x="470.0" y="422.0" text-anchor="middle">old tool outputs ≥ 1800 chars → small model keeps paths, line numbers,</text>
+<text class="t" x="470.0" y="439.0" text-anchor="middle">errors, numbers (≤ 400 tokens, first 12k chars) → &#x27;[distilled] …&#x27;</text>
+<text class="t" x="470.0" y="456.0" text-anchor="middle">small model down → stage skipped</text>
+<rect class="chip c-small" x="200.0" y="374.0" width="46.0" height="17" rx="8.5"/>
+<text class="chip-t" x="223.0" y="386.4" text-anchor="middle">SMALL</text>
+<polygon class="nd dec" points="470.0,499.0 581.7,527.5 470.0,556.0 358.4,527.5"/>
+<text class="t b" x="470.0" y="532.0" text-anchor="middle">usage ≤ 40% target?</text>
+<rect class="nd proc" x="166.9" y="590.0" width="606.2" height="103.0" rx="8"/>
+<text class="t b" x="470.0" y="612.0" text-anchor="middle">Stage 3 · FOLD  (rolling summary)</text>
+<text class="t" x="470.0" y="629.0" text-anchor="middle">oldest messages in chunks (3.5k tokens; 6k when usage &gt; 85%) are merged with the</text>
+<text class="t" x="470.0" y="646.0" text-anchor="middle">existing summary by the small model (≤ 900 tokens): Goal · Decisions · Files touched ·</text>
+<text class="t" x="470.0" y="663.0" text-anchor="middle">Commands &amp; results · Errors &amp; fixes · Open items. Folded messages are deleted.</text>
+<text class="t" x="470.0" y="680.0" text-anchor="middle">small model fails → deterministic summary (user asks + tool names)</text>
+<rect class="chip c-small" x="176.9" y="581.0" width="46.0" height="17" rx="8.5"/>
+<text class="chip-t" x="199.9" y="593.4" text-anchor="middle">SMALL</text>
+<polygon class="nd dec" points="470.0,723.0 645.3,751.5 470.0,780.0 294.7,751.5"/>
+<text class="t b" x="470.0" y="756.0" text-anchor="middle">usage ≤ 40%  or  nothing left to fold?</text>
+<polygon class="nd dec" points="470.0,814.0 611.8,842.5 470.0,871.0 328.2,842.5"/>
+<text class="t b" x="470.0" y="847.0" text-anchor="middle">usage still &gt; 92% of window?</text>
+<rect class="nd err" x="845.0" y="799.5" width="330.0" height="86.0" rx="8"/>
+<text class="t b" x="1010.0" y="821.5" text-anchor="middle">EMERGENCY trim</text>
+<text class="t" x="1010.0" y="838.5" text-anchor="middle">summary cut to its last 6000 chars;</text>
+<text class="t" x="1010.0" y="855.5" text-anchor="middle">drop oldest messages (+ orphaned tool</text>
+<text class="t" x="1010.0" y="872.5" text-anchor="middle">results) until usage ≤ 85%</text>
+<rect class="nd end" x="190.0" y="911.0" width="560.0" height="52.0" rx="18"/>
+<text class="t b" x="470.0" y="933.0" text-anchor="middle">Compaction events returned</text>
+<text class="t" x="470.0" y="950.0" text-anchor="middle">(stage, tokens before → after, detail) → UI context meter; compactions += 1</text>
+<rect class="nd note" x="950.0" y="173.0" width="420.0" height="154.0" rx="8"/>
+<text class="t" x="1160.0" y="195.0" text-anchor="middle">Invariants</text>
+<text class="t" x="1160.0" y="212.0" text-anchor="middle">• the last keep_recent_messages = 8 are never touched</text>
+<text class="t" x="1160.0" y="229.0" text-anchor="middle">• tool_call / tool_result pairs are never split</text>
+<text class="t" x="1160.0" y="246.0" text-anchor="middle">  (_safe_cut moves the boundary past orphans)</text>
+<text class="t" x="1160.0" y="263.0" text-anchor="middle">• image parts count 1100 tokens, never raw base64</text>
+<text class="t" x="1160.0" y="280.0" text-anchor="middle">• summary + messages persist in sessions/&lt;id&gt;.json,</text>
+<text class="t" x="1160.0" y="297.0" text-anchor="middle">  so a resumed chat keeps its compaction</text>
+<text class="t" x="1160.0" y="314.0" text-anchor="middle">• CLI /compact forces trigger 0 → target 5%</text>
+<rect class="nd note" x="950.0" y="610.0" width="420.0" height="86.0" rx="8"/>
+<text class="t" x="1160.0" y="632.0" text-anchor="middle">Knobs (Settings → Agent)</text>
+<text class="t" x="1160.0" y="649.0" text-anchor="middle">compact_trigger 0.70 · compact_target 0.40</text>
+<text class="t" x="1160.0" y="666.0" text-anchor="middle">keep_recent_messages 8 · tool_output_limit 8000</text>
+<text class="t" x="1160.0" y="683.0" text-anchor="middle">big.context_window 32768</text>
+</svg></div></section>
+<section id="memory"><h2><span class="n">05</span>Memory: how memories are written, indexed and recalled</h2><p class="lead">Three kinds (episodic, semantic, procedural) in an append-only JSONL file. Retrieval is hybrid (vector + keyword + recency) and degrades to keywords when the embedder or index is down. Memory is also recalled automatically on every user message.</p><div class="card"><svg class="dg" viewBox="0 0 1680 1356" width="1680" height="1356" xmlns="http://www.w3.org/2000/svg" role="img"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<path class="edge " d="M535.0,74.0 L600.0,74.0 L600.0,236.0 L700.0,236.0" marker-end="url(#arr)"/>
+<path class="edge " d="M535.0,148.0 L600.0,148.0 L600.0,236.0 L700.0,236.0" marker-end="url(#arr)"/>
+<path class="edge " d="M535.0,222.0 L600.0,222.0 L600.0,236.0 L700.0,236.0" marker-end="url(#arr)"/>
+<path class="edge " d="M535.0,296.0 L600.0,296.0 L600.0,236.0 L700.0,236.0" marker-end="url(#arr)"/>
+<path class="edge " d="M535.0,370.0 L600.0,370.0 L600.0,236.0 L700.0,236.0" marker-end="url(#arr)"/>
+<path class="edge " d="M535.0,444.0 L600.0,444.0 L600.0,236.0 L700.0,236.0" marker-end="url(#arr)"/>
+<path class="edge " d="M535.0,518.0 L600.0,518.0 L600.0,236.0 L700.0,236.0" marker-end="url(#arr)"/>
+<path class="edge " d="M900.0,262.0 L900.0,277.0 L900.0,292.0" marker-end="url(#arr)"/>
+<path class="edge " d="M1132.2,329.0 L1191.1,329.0 L1250.0,329.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="1147.7" y="320.0" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="1161.7" y="333.0" text-anchor="middle">yes</text>
+<path class="edge " d="M900.0,366.0 L900.0,383.0 L900.0,400.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="889.0" y="365.5" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="900.0" y="378.5" text-anchor="middle">no</text>
+<path class="edge dash" d="M900.0,452.0 L900.0,469.0 L900.0,486.0" marker-end="url(#arr-d)"/>
+<path class="edge dash" d="M900.0,538.0 L900.0,555.0 L900.0,572.0" marker-end="url(#arr-d)"/>
+<path class="edge " d="M900.0,624.0 L900.0,641.0 L900.0,658.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="877.0" y="623.5" width="46.0" height="17" rx="5"/>
+<text class="lbl" x="900.0" y="636.5" text-anchor="middle">upsert</text>
+<path class="edge " d="M546.2,813.0 L600.0,813.0 L600.0,804.5 L700.0,804.5" marker-end="url(#arr)"/>
+<path class="edge " d="M535.0,887.0 L600.0,887.0 L600.0,804.5 L700.0,804.5" marker-end="url(#arr)"/>
+<path class="edge " d="M535.0,961.0 L600.0,961.0 L600.0,804.5 L700.0,804.5" marker-end="url(#arr)"/>
+<path class="edge " d="M900.0,822.0 L900.0,836.0 L900.0,850.0" marker-end="url(#arr)"/>
+<path class="edge " d="M1098.8,878.5 L1174.4,878.5 L1250.0,878.5" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="1125.6" y="869.5" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="1136.6" y="882.5" text-anchor="middle">no</text>
+<path class="edge " d="M900.0,907.0 L900.0,922.0 L900.0,937.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="886.0" y="905.5" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="900.0" y="918.5" text-anchor="middle">yes</text>
+<path class="edge " d="M900.0,989.0 L900.0,1004.0 L900.0,1019.0" marker-end="url(#arr)"/>
+<path class="edge " d="M1050.0,1047.5 L1420.0,1047.5 L1420.0,913.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="1113.0" y="1038.5" width="244.0" height="17" rx="5"/>
+<text class="lbl" x="1235.0" y="1051.5" text-anchor="middle">yes: fall back (last_error shown in UI)</text>
+<path class="edge " d="M900.0,1076.0 L900.0,1093.0 L900.0,1110.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="889.0" y="1075.5" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="900.0" y="1088.5" text-anchor="middle">no</text>
+<path class="edge " d="M900.0,1179.0 L900.0,1194.0 L900.0,1209.0" marker-end="url(#arr)"/>
+<path class="edge " d="M1420.0,913.0 L1420.0,1235.0 L1115.0,1235.0" marker-end="url(#arr)"/>
+<path class="edge " d="M900.0,1261.0 L900.0,1276.0 L900.0,1291.0" marker-end="url(#arr)"/>
+<rect class="nd proc" x="45.0" y="48.0" width="490.0" height="52.0" rx="8"/>
+<text class="t b" x="290.0" y="70.0" text-anchor="middle">Agent tool  memory_add(kind, text, tags)</text>
+<text class="t" x="290.0" y="87.0" text-anchor="middle">the model decides what is worth keeping</text>
+<rect class="nd proc" x="45.0" y="122.0" width="490.0" height="52.0" rx="8"/>
+<text class="t b" x="290.0" y="144.0" text-anchor="middle">Reflection pass after every chat turn / finished task</text>
+<text class="t" x="290.0" y="161.0" text-anchor="middle">summary→episodic · facts→semantic · lessons→procedural (≤ 8)</text>
+<rect class="chip c-small" x="55.0" y="113.0" width="46.0" height="17" rx="8.5"/>
+<text class="chip-t" x="78.0" y="125.4" text-anchor="middle">SMALL</text>
+<rect class="nd proc" x="45.0" y="196.0" width="490.0" height="52.0" rx="8"/>
+<text class="t b" x="290.0" y="218.0" text-anchor="middle">Task reflection (big model)</text>
+<text class="t" x="290.0" y="235.0" text-anchor="middle">lessons[] (≤ 4) → procedural, tags lesson + auto</text>
+<rect class="chip c-big" x="55.0" y="187.0" width="33.2" height="17" rx="8.5"/>
+<text class="chip-t" x="71.6" y="199.4" text-anchor="middle">BIG</text>
+<rect class="nd proc" x="45.0" y="270.0" width="490.0" height="52.0" rx="8"/>
+<text class="t b" x="290.0" y="292.0" text-anchor="middle">Task outcome</text>
+<text class="t" x="290.0" y="309.0" text-anchor="middle">&#x27;Task X → done after N attempts&#x27; → episodic, tag task</text>
+<rect class="nd proc" x="45.0" y="344.0" width="490.0" height="52.0" rx="8"/>
+<text class="t b" x="290.0" y="366.0" text-anchor="middle">Goal achieved</text>
+<text class="t" x="290.0" y="383.0" text-anchor="middle">&#x27;Goal X achieved …&#x27; → episodic, tag goal</text>
+<rect class="nd proc" x="45.0" y="418.0" width="490.0" height="52.0" rx="8"/>
+<text class="t b" x="290.0" y="440.0" text-anchor="middle">Heartbeat: consolidate_lessons (small model)</text>
+<text class="t" x="290.0" y="457.0" text-anchor="middle">≤ 3 rules from recent critiques → procedural (shared)</text>
+<rect class="chip c-small" x="55.0" y="409.0" width="46.0" height="17" rx="8.5"/>
+<text class="chip-t" x="78.0" y="421.4" text-anchor="middle">SMALL</text>
+<rect class="nd proc" x="45.0" y="492.0" width="490.0" height="52.0" rx="8"/>
+<text class="t b" x="290.0" y="514.0" text-anchor="middle">You, in the Memory view</text>
+<text class="t" x="290.0" y="531.0" text-anchor="middle">POST /api/memory (add) · DELETE (forget)</text>
+<rect class="nd proc" x="700.0" y="210.0" width="400.0" height="52.0" rx="8"/>
+<text class="t b" x="900.0" y="232.0" text-anchor="middle">MemoryStore.add(kind, text, tags, project)</text>
+<text class="t" x="900.0" y="249.0" text-anchor="middle">kind ∈ episodic|semantic|procedural · text non-empty</text>
+<polygon class="nd dec" points="900.0,292.0 1132.2,329.0 900.0,366.0 667.8,329.0"/>
+<text class="t b" x="900.0" y="325.0" text-anchor="middle">Same kind + project and identical text,</text>
+<text class="t" x="900.0" y="342.0" text-anchor="middle">or token overlap (Jaccard) ≥ 0.7 with an existing item?</text>
+<rect class="nd end" x="1250.0" y="303.0" width="300.0" height="52.0" rx="18"/>
+<text class="t b" x="1400.0" y="325.0" text-anchor="middle">return the existing memory</text>
+<text class="t" x="1400.0" y="342.0" text-anchor="middle">(first one wins, nothing written)</text>
+<rect class="nd store" x="677.3" y="400.0" width="445.4" height="52.0" rx="6"/>
+<path class="nd-line" d="M677.3,408.0 Q900.0,416.0 1122.7,408.0"/>
+<text class="t b" x="900.0" y="422.0" text-anchor="middle">Append one JSON line to memory.jsonl</text>
+<text class="t" x="900.0" y="439.0" text-anchor="middle">source of truth · id, kind, text, tags, created, hits, project</text>
+<rect class="nd note" x="700.0" y="486.0" width="400.0" height="52.0" rx="8"/>
+<text class="t" x="900.0" y="508.0" text-anchor="middle">Indexing is lazy</text>
+<text class="t" x="900.0" y="525.0" text-anchor="middle">add() stays synchronous; nothing is embedded yet</text>
+<rect class="nd proc" x="684.0" y="572.0" width="432.0" height="52.0" rx="8"/>
+<text class="t b" x="900.0" y="594.0" text-anchor="middle">sync_index()  (first thing every asearch does)</text>
+<text class="t" x="900.0" y="611.0" text-anchor="middle">items missing from the vector index → embed in batches of 32</text>
+<rect class="chip c-embed" x="694.0" y="563.0" width="46.0" height="17" rx="8.5"/>
+<text class="chip-t" x="717.0" y="575.4" text-anchor="middle">EMBED</text>
+<rect class="nd store" x="640.0" y="658.0" width="520.0" height="69.0" rx="6"/>
+<path class="nd-line" d="M640.0,666.0 Q900.0,674.0 1160.0,666.0"/>
+<text class="t b" x="900.0" y="680.0" text-anchor="middle">Vector index  (memory.backend)</text>
+<text class="t" x="900.0" y="697.0" text-anchor="middle">local: memory.vectors.jsonl, unit vectors, rows tagged with the model</text>
+<text class="t" x="900.0" y="714.0" text-anchor="middle">qdrant: REST collection &#x27;cadence_memory&#x27;, cosine · keyword: no vectors</text>
+<rect class="nd note" x="1204.0" y="648.0" width="432.0" height="103.0" rx="8"/>
+<text class="t" x="1420.0" y="670.0" text-anchor="middle">Scoping</text>
+<text class="t" x="1420.0" y="687.0" text-anchor="middle">a project sees its own memories + shared ones (project = &#x27;&#x27;)</text>
+<text class="t" x="1420.0" y="704.0" text-anchor="middle">Startup: dedupe() drops near-duplicates</text>
+<text class="t" x="1420.0" y="721.0" text-anchor="middle">delete(id): the vector stays but is ignored</text>
+<text class="t" x="1420.0" y="738.0" text-anchor="middle">Changing the embed model re-embeds, never mixes spaces</text>
+<rect class="nd proc" x="33.8" y="787.0" width="512.4" height="52.0" rx="8"/>
+<text class="t b" x="290.0" y="809.0" text-anchor="middle">Per-turn recall (every user message)</text>
+<text class="t" x="290.0" y="826.0" text-anchor="middle">asearch(k=5, project) → &#x27;Relevant memory&#x27; in the system prompt, weight 6</text>
+<rect class="nd proc" x="45.0" y="861.0" width="490.0" height="52.0" rx="8"/>
+<text class="t b" x="290.0" y="883.0" text-anchor="middle">Agent tool  memory_search(query, k, kind)</text>
+<text class="t" x="290.0" y="900.0" text-anchor="middle">asearch; results returned to the model as tool output</text>
+<rect class="nd proc" x="45.0" y="935.0" width="490.0" height="52.0" rx="8"/>
+<text class="t b" x="290.0" y="957.0" text-anchor="middle">Memory view / CLI  `cadence memory`, /memory</text>
+<text class="t" x="290.0" y="974.0" text-anchor="middle">search, stats, reindex, delete</text>
+<rect class="nd proc" x="40.5" y="1009.0" width="499.0" height="52.0" rx="8"/>
+<text class="t b" x="290.0" y="1031.0" text-anchor="middle">No search: just the &#x27;recent N&#x27; (insertion order)</text>
+<text class="t" x="290.0" y="1048.0" text-anchor="middle">planner: 6 procedural · ideas: 8 procedural + 6 semantic · reflect: 10</text>
+<rect class="nd proc" x="700.0" y="787.0" width="400.0" height="35.0" rx="8"/>
+<text class="t" x="900.0" y="809.0" text-anchor="middle">asearch(query, k, kind, project)</text>
+<polygon class="nd dec" points="900.0,850.0 1098.8,878.5 900.0,907.0 701.2,878.5"/>
+<text class="t b" x="900.0" y="883.0" text-anchor="middle">Embedder + index configured, query non-empty?</text>
+<rect class="nd proc" x="1250.0" y="844.0" width="340.0" height="69.0" rx="8"/>
+<text class="t b" x="1420.0" y="866.0" text-anchor="middle">Keyword-only search</text>
+<text class="t" x="1420.0" y="883.0" text-anchor="middle">score = overlap / √(words + 1) over</text>
+<text class="t" x="1420.0" y="900.0" text-anchor="middle">tokens (stop-words dropped) + tags</text>
+<rect class="nd proc" x="685.0" y="937.0" width="430.0" height="52.0" rx="8"/>
+<text class="t b" x="900.0" y="959.0" text-anchor="middle">sync_index() → embed the query (query_prefix)</text>
+<text class="t" x="900.0" y="976.0" text-anchor="middle">→ vector top  max(4k, 20)</text>
+<rect class="chip c-embed" x="695.0" y="928.0" width="46.0" height="17" rx="8.5"/>
+<text class="chip-t" x="718.0" y="940.4" text-anchor="middle">EMBED</text>
+<polygon class="nd dec" points="900.0,1019.0 1050.0,1047.5 900.0,1076.0 750.0,1047.5"/>
+<text class="t b" x="900.0" y="1052.0" text-anchor="middle">Embedder or index failed?</text>
+<rect class="nd proc" x="650.0" y="1110.0" width="500.0" height="69.0" rx="8"/>
+<text class="t b" x="900.0" y="1132.0" text-anchor="middle">Blend scores for visible items</text>
+<text class="t" x="900.0" y="1149.0" text-anchor="middle">vector:  0.75 × (sim − 0.55) / (1 − 0.55)  when sim &gt; 0.55 floor</text>
+<text class="t" x="900.0" y="1166.0" text-anchor="middle">keyword: + 0.25 × kw / best_kw</text>
+<rect class="nd proc" x="685.0" y="1209.0" width="430.0" height="52.0" rx="8"/>
+<text class="t b" x="900.0" y="1231.0" text-anchor="middle">Rank:  score + 0.15 × exp(−age / 30 days)</text>
+<text class="t" x="900.0" y="1248.0" text-anchor="middle">take top k · hits += 1 on each returned item</text>
+<rect class="nd end" x="781.1" y="1291.0" width="237.7" height="35.0" rx="18"/>
+<text class="t b" x="900.0" y="1313.0" text-anchor="middle">Return MemoryItems (kind, text)</text>
+<text class="cap-b" x="40.0" y="24.0" text-anchor="start">WRITE PATHS</text>
+<text class="cap-b" x="40.0" y="773.0" text-anchor="start">READ PATHS</text>
+</svg></div></section>
+<section id="skills"><h2><span class="n">06</span>Skills: discovery, indexing and use</h2><p class="lead">A skill is a folder with <code>SKILL.md</code> plus optional <code>references/</code>, <code>scripts/</code> and <code>assets/</code>. Only the one-line index sits in the prompt; the body and bundled files load on demand.</p><div class="card"><svg class="dg" viewBox="0 0 1560 1101" width="1560" height="1101" xmlns="http://www.w3.org/2000/svg" role="img"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<path class="edge " d="M420.0,89.0 L420.0,105.0 L420.0,121.0" marker-end="url(#arr)"/>
+<path class="edge " d="M420.0,173.0 L420.0,189.0 L420.0,205.0" marker-end="url(#arr)"/>
+<path class="edge " d="M635.0,242.0 L760.0,242.0 L885.0,242.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="686.5" y="233.0" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="697.5" y="246.0" text-anchor="middle">no</text>
+<path class="edge " d="M420.0,279.0 L420.0,296.0 L420.0,313.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="406.0" y="278.5" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="420.0" y="291.5" text-anchor="middle">yes</text>
+<path class="edge " d="M610.0,341.5 L747.5,341.5 L885.0,341.5" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="664.8" y="332.5" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="678.8" y="345.5" text-anchor="middle">yes</text>
+<path class="edge " d="M420.0,370.0 L420.0,388.0 L420.0,406.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="409.0" y="370.0" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="420.0" y="383.0" text-anchor="middle">no</text>
+<path class="edge " d="M420.0,475.0 L420.0,493.0 L420.0,511.0" marker-end="url(#arr)"/>
+<path class="edge " d="M420.0,563.0 L420.0,579.0 L420.0,595.0" marker-end="url(#arr)"/>
+<path class="edge " d="M585.0,623.5 L760.0,623.5 L935.0,623.5" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="661.5" y="614.5" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="672.5" y="627.5" text-anchor="middle">no</text>
+<path class="edge " d="M420.0,652.0 L420.0,670.0 L420.0,688.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="406.0" y="652.0" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="420.0" y="665.0" text-anchor="middle">yes</text>
+<path class="edge " d="M420.0,757.0 L420.0,775.0 L420.0,793.0" marker-end="url(#arr)"/>
+<path class="edge " d="M420.0,845.0 L420.0,869.0 L260.0,869.0 L260.0,889.0" marker-end="url(#arr)"/>
+<path class="edge " d="M420.0,845.0 L420.0,869.0 L760.0,869.0 L760.0,889.0" marker-end="url(#arr)"/>
+<path class="edge " d="M420.0,845.0 L420.0,869.0 L1260.0,869.0 L1260.0,889.0" marker-end="url(#arr)"/>
+<path class="edge " d="M260.0,975.0 L260.0,999.0 L760.0,999.0 L760.0,1019.0" marker-end="url(#arr)"/>
+<path class="edge " d="M760.0,958.0 L760.0,999.0 L760.0,1019.0" marker-end="url(#arr)"/>
+<path class="edge " d="M1260.0,958.0 L1260.0,999.0 L760.0,999.0 L760.0,1019.0" marker-end="url(#arr)"/>
+<rect class="nd store" x="160.0" y="20.0" width="520.0" height="69.0" rx="6"/>
+<path class="nd-line" d="M160.0,28.0 Q420.0,36.0 680.0,28.0"/>
+<text class="t b" x="420.0" y="42.0" text-anchor="middle">Skill folders  (later ones override earlier ones)</text>
+<text class="t" x="420.0" y="59.0" text-anchor="middle">1. ~/.cadence/skills   2. &lt;project&gt;/.cadence/skills</text>
+<text class="t" x="420.0" y="76.0" text-anchor="middle">3. &lt;project&gt;/.agents/skills   (+ any skills.dirs from config)</text>
+<rect class="nd proc" x="160.0" y="121.0" width="520.0" height="52.0" rx="8"/>
+<text class="t b" x="420.0" y="143.0" text-anchor="middle">SkillRegistry.scan()  (startup, UI install, Settings change)</text>
+<text class="t" x="420.0" y="160.0" text-anchor="middle">for each  &lt;dir&gt;/*/SKILL.md → parse_skill()</text>
+<polygon class="nd dec" points="420.0,205.0 635.0,242.0 420.0,279.0 205.0,242.0"/>
+<text class="t b" x="420.0" y="238.0" text-anchor="middle">Valid?  YAML frontmatter with name + description,</text>
+<text class="t" x="420.0" y="255.0" text-anchor="middle">name == folder name</text>
+<rect class="nd err" x="885.0" y="207.5" width="430.0" height="69.0" rx="8"/>
+<text class="t b" x="1100.0" y="229.5" text-anchor="middle">Listed as a skill error in Settings</text>
+<text class="t" x="1100.0" y="246.5" text-anchor="middle">(never shown to the agent)</text>
+<text class="t" x="1100.0" y="263.5" text-anchor="middle">warnings: name format, description &gt; 1024, &gt; 200 files</text>
+<polygon class="nd dec" points="420.0,313.0 610.0,341.5 420.0,370.0 230.0,341.5"/>
+<text class="t b" x="420.0" y="346.0" text-anchor="middle">Skill name in disabled_skills?</text>
+<rect class="nd note" x="885.0" y="315.5" width="430.0" height="52.0" rx="8"/>
+<text class="t" x="1100.0" y="337.5" text-anchor="middle">Kept in registry.found (UI toggle)</text>
+<text class="t" x="1100.0" y="354.5" text-anchor="middle">but not in registry.skills → invisible to the agent</text>
+<rect class="nd proc" x="160.0" y="406.0" width="520.0" height="69.0" rx="8"/>
+<text class="t b" x="420.0" y="428.0" text-anchor="middle">SkillRegistry.index()</text>
+<text class="t" x="420.0" y="445.0" text-anchor="middle">&#x27;- name: description&#x27; lines → system prompt, weight 4</text>
+<text class="t" x="420.0" y="462.0" text-anchor="middle">(the first section trimmed when the window is tight)</text>
+<rect class="nd proc" x="160.0" y="511.0" width="520.0" height="52.0" rx="8"/>
+<text class="t b" x="420.0" y="533.0" text-anchor="middle">Model reads the index and judges the task</text>
+<text class="t" x="420.0" y="550.0" text-anchor="middle">system prompt: &#x27;If a skill matches, call load_skill first&#x27;</text>
+<rect class="chip c-big" x="170.0" y="502.0" width="33.2" height="17" rx="8.5"/>
+<text class="chip-t" x="186.6" y="514.4" text-anchor="middle">BIG</text>
+<polygon class="nd dec" points="420.0,595.0 585.0,623.5 420.0,652.0 255.0,623.5"/>
+<text class="t b" x="420.0" y="628.0" text-anchor="middle">A skill matches the task?</text>
+<rect class="nd end" x="935.0" y="606.0" width="330.0" height="35.0" rx="18"/>
+<text class="t b" x="1100.0" y="628.0" text-anchor="middle">Proceed with the normal tool loop</text>
+<rect class="nd proc" x="140.0" y="688.0" width="560.0" height="69.0" rx="8"/>
+<text class="t b" x="420.0" y="710.0" text-anchor="middle">load_skill(name)</text>
+<text class="t" x="420.0" y="727.0" text-anchor="middle">returns SKILL.md body + bundled-resource map, truncated to 12,000 chars</text>
+<text class="t" x="420.0" y="744.0" text-anchor="middle">grouped: references/ · scripts/ · assets/ · other</text>
+<rect class="nd proc" x="160.0" y="793.0" width="520.0" height="52.0" rx="8"/>
+<text class="t b" x="420.0" y="815.0" text-anchor="middle">Model follows the instructions inside the skill</text>
+<text class="t" x="420.0" y="832.0" text-anchor="middle">and pulls bundled files only as needed</text>
+<rect class="chip c-big" x="170.0" y="784.0" width="33.2" height="17" rx="8.5"/>
+<text class="chip-t" x="186.6" y="796.4" text-anchor="middle">BIG</text>
+<rect class="nd proc" x="40.0" y="889.0" width="440.0" height="86.0" rx="8"/>
+<text class="t b" x="260.0" y="911.0" text-anchor="middle">read_skill_file(skill, path)</text>
+<text class="t" x="260.0" y="928.0" text-anchor="middle">references/*, any bundled file; PDFs, Office docs and</text>
+<text class="t" x="260.0" y="945.0" text-anchor="middle">images are extracted/described like read_file;</text>
+<text class="t" x="260.0" y="962.0" text-anchor="middle">a folder lists its items</text>
+<rect class="nd proc" x="540.0" y="889.0" width="440.0" height="69.0" rx="8"/>
+<text class="t b" x="760.0" y="911.0" text-anchor="middle">run_skill_script(skill, path, args)</text>
+<text class="t" x="760.0" y="928.0" text-anchor="middle">executes scripts/ files inside the project sandbox</text>
+<text class="t" x="760.0" y="945.0" text-anchor="middle">(bwrap / docker / none), tool timeout, output limit</text>
+<rect class="nd proc" x="1040.0" y="889.0" width="440.0" height="69.0" rx="8"/>
+<text class="t b" x="1260.0" y="911.0" text-anchor="middle">use_skill_asset(skill, path, dest)</text>
+<text class="t" x="1260.0" y="928.0" text-anchor="middle">copies assets/ (file or folder) into the project;</text>
+<text class="t" x="1260.0" y="945.0" text-anchor="middle">refuses to overwrite unless overwrite=true</text>
+<rect class="nd end" x="450.0" y="1019.0" width="620.0" height="52.0" rx="18"/>
+<text class="t b" x="760.0" y="1041.0" text-anchor="middle">Results return as ordinary tool output → truncate 8000 → context</text>
+<text class="t" x="760.0" y="1058.0" text-anchor="middle">the task continues in the agent loop</text>
+<rect class="nd note" x="1050.0" y="783.0" width="360.0" height="69.0" rx="8"/>
+<text class="t" x="1230.0" y="805.0" text-anchor="middle">Path safety</text>
+<text class="t" x="1230.0" y="822.0" text-anchor="middle">SkillError if a path escapes the skill folder;</text>
+<text class="t" x="1230.0" y="839.0" text-anchor="middle">tools only accept known skill names</text>
+<rect class="nd note" x="950.0" y="77.5" width="500.0" height="86.0" rx="8"/>
+<text class="t" x="1200.0" y="99.5" text-anchor="middle">Managing skills (Settings → Skills)</text>
+<text class="t" x="1200.0" y="116.5" text-anchor="middle">install from zip, folder or GitHub URL (safe unpack)</text>
+<text class="t" x="1200.0" y="133.5" text-anchor="middle">edit SKILL.md and bundled files · export zip</text>
+<text class="t" x="1200.0" y="150.5" text-anchor="middle">enable/disable · reload_skills() rescans every project scope</text>
+</svg></div></section>
+<section id="tasks"><h2><span class="n">07</span>Tasks: act → verify → reflect → retry</h2><p class="lead">A task is a concrete, verifiable unit of work. It runs as its own agent with the project's tools and memory, and an objective verify command outranks the model's opinion.</p><div class="card"><svg class="dg" viewBox="0 0 1700 1488" width="1700" height="1488" xmlns="http://www.w3.org/2000/svg" role="img"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<path class="edge " d="M230.0,109.0 L230.0,131.0 L760.0,131.0 L760.0,153.0" marker-end="url(#arr)"/>
+<path class="edge " d="M570.0,109.0 L570.0,131.0 L760.0,131.0 L760.0,153.0" marker-end="url(#arr)"/>
+<path class="edge " d="M910.0,109.0 L910.0,131.0 L760.0,131.0 L760.0,153.0" marker-end="url(#arr)"/>
+<path class="edge dash" d="M1300.0,109.0 L1300.0,179.0 L1060.0,179.0" marker-end="url(#arr-d)"/>
+<rect class="lbl-bg" x="1154.0" y="170.0" width="52.0" height="17" rx="5"/>
+<text class="lbl" x="1180.0" y="183.0" text-anchor="middle">approve</text>
+<path class="edge " d="M760.0,205.0 L760.0,225.0 L760.0,245.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="701.0" y="206.0" width="118.0" height="17" rx="5"/>
+<text class="lbl" x="760.0" y="219.0" text-anchor="middle">next tick / wake()</text>
+<path class="edge " d="M760.0,314.0 L760.0,332.0 L760.0,350.0" marker-end="url(#arr)"/>
+<path class="edge " d="M760.0,419.0 L760.0,439.0 L760.0,459.0" marker-end="url(#arr)"/>
+<path class="edge " d="M500.0,485.0 L462.5,485.0 L425.0,485.0" marker-end="url(#arr)"/>
+<path class="edge " d="M760.0,511.0 L760.0,529.0 L760.0,547.0" marker-end="url(#arr)"/>
+<path class="edge " d="M760.0,599.0 L760.0,617.0 L760.0,635.0" marker-end="url(#arr)"/>
+<path class="edge " d="M760.0,687.0 L760.0,705.0 L760.0,723.0" marker-end="url(#arr)"/>
+<path class="edge dash" d="M480.0,661.0 L452.5,661.0 L425.0,661.0" marker-end="url(#arr-d)"/>
+<path class="edge " d="M760.0,792.0 L760.0,812.0 L760.0,832.0" marker-end="url(#arr)"/>
+<path class="edge " d="M655.0,860.5 L230.0,860.5 L230.0,992.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="425.5" y="851.5" width="34.0" height="17" rx="5"/>
+<text class="lbl" x="442.5" y="864.5" text-anchor="middle">done</text>
+<path class="edge " d="M760.0,889.0 L760.0,940.5 L560.0,940.5 L560.0,992.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="634.0" y="931.5" width="52.0" height="17" rx="5"/>
+<text class="lbl" x="660.0" y="944.5" text-anchor="middle">blocked</text>
+<path class="edge " d="M865.0,860.5 L960.0,860.5 L960.0,992.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="940.0" y="917.2" width="40.0" height="17" rx="5"/>
+<text class="lbl" x="960.0" y="930.2" text-anchor="middle">retry</text>
+<path class="edge " d="M960.0,1083.0 L960.0,1101.0 L960.0,1119.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="949.0" y="1083.0" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="960.0" y="1096.0" text-anchor="middle">no</text>
+<path class="edge " d="M1125.0,1037.5 L1210.0,1037.5 L1210.0,1035.0 L1295.0,1035.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="1153.5" y="1028.5" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="1167.5" y="1041.5" text-anchor="middle">yes</text>
+<path class="edge loop" d="M1470.0,992.0 L1470.0,498.0 L1020.0,498.0 L1020.0,485.0" marker-end="url(#arr-a)"/>
+<rect class="lbl-bg" x="1420.0" y="529.0" width="100.0" height="17" rx="5"/>
+<text class="lbl" x="1470.0" y="542.0" text-anchor="middle">loop: try again</text>
+<path class="edge " d="M230.0,1044.0 L230.0,1137.5 L252.0,1137.5 L252.0,1231.0" marker-end="url(#arr)"/>
+<path class="edge " d="M560.0,1061.0 L560.0,1146.0 L516.0,1146.0 L516.0,1231.0" marker-end="url(#arr)"/>
+<path class="edge " d="M960.0,1171.0 L960.0,1274.0 L780.0,1274.0" marker-end="url(#arr)"/>
+<path class="edge " d="M450.0,1317.0 L450.0,1335.0 L450.0,1353.0" marker-end="url(#arr)"/>
+<rect class="nd entry" x="85.0" y="40.0" width="290.0" height="69.0" rx="18"/>
+<text class="t b" x="230.0" y="62.0" text-anchor="middle">You</text>
+<text class="t" x="230.0" y="79.0" text-anchor="middle">Tasks view · /task in CLI or chat</text>
+<text class="t" x="230.0" y="96.0" text-anchor="middle">cadence run &quot;…&quot; --verify &quot;…&quot;</text>
+<rect class="nd entry" x="425.0" y="40.0" width="290.0" height="69.0" rx="18"/>
+<text class="t b" x="570.0" y="62.0" text-anchor="middle">Promoted idea</text>
+<text class="t" x="570.0" y="79.0" text-anchor="middle">idea inbox → task (source: idea)</text>
+<text class="t" x="570.0" y="96.0" text-anchor="middle">auto-promoted if auto_approve_ideas</text>
+<rect class="nd entry" x="765.0" y="40.0" width="290.0" height="69.0" rx="18"/>
+<text class="t b" x="910.0" y="62.0" text-anchor="middle">Planner</text>
+<text class="t" x="910.0" y="79.0" text-anchor="middle">goal&#x27;s next tasks (source: planner)</text>
+<text class="t" x="910.0" y="96.0" text-anchor="middle">carry goal id + goal context</text>
+<rect class="nd note" x="1140.0" y="40.0" width="320.0" height="69.0" rx="8"/>
+<text class="t" x="1300.0" y="62.0" text-anchor="middle">status = proposed</text>
+<text class="t" x="1300.0" y="79.0" text-anchor="middle">needs Approve in the UI / CLI /approve</text>
+<text class="t" x="1300.0" y="96.0" text-anchor="middle">(Reject → failed)</text>
+<rect class="nd store" x="460.0" y="153.0" width="600.0" height="52.0" rx="6"/>
+<path class="nd-line" d="M460.0,161.0 Q760.0,169.0 1060.0,161.0"/>
+<text class="t b" x="760.0" y="175.0" text-anchor="middle">Task store  ·  status = pending</text>
+<text class="t" x="760.0" y="192.0" text-anchor="middle">title · description · acceptance[] · verify_command · priority 1-5 · estimate · due</text>
+<rect class="nd proc" x="430.0" y="245.0" width="660.0" height="69.0" rx="8"/>
+<text class="t b" x="760.0" y="267.0" text-anchor="middle">Daemon._launch_ready()</text>
+<text class="t" x="760.0" y="284.0" text-anchor="middle">free slots = max_parallel_goals (2) − running;  skip paused goals + archived projects</text>
+<text class="t" x="760.0" y="301.0" text-anchor="middle">order: task.priority + goal.priority + 3 (user-sourced) + overdue; older first</text>
+<rect class="nd proc" x="400.0" y="350.0" width="720.0" height="69.0" rx="8"/>
+<text class="t b" x="760.0" y="372.0" text-anchor="middle">TaskRunner.run(task)</text>
+<text class="t" x="760.0" y="389.0" text-anchor="middle">status = active · fresh Agent named task-&lt;id&gt; scoped to the project</text>
+<text class="t" x="760.0" y="406.0" text-anchor="middle">prompt = TASK · description · goal context · acceptance · &#x27;Objective check (must exit 0): `cmd`&#x27;</text>
+<rect class="nd proc" x="500.0" y="459.0" width="520.0" height="52.0" rx="8"/>
+<text class="t b" x="760.0" y="481.0" text-anchor="middle">ACT · agent.run(prompt)</text>
+<text class="t" x="760.0" y="498.0" text-anchor="middle">the full chat loop: tools, skills, memory recall, compaction, hooks</text>
+<rect class="chip c-big" x="510.0" y="450.0" width="33.2" height="17" rx="8.5"/>
+<text class="chip-t" x="526.6" y="462.4" text-anchor="middle">BIG</text>
+<rect class="nd err" x="75.0" y="450.5" width="350.0" height="69.0" rx="8"/>
+<text class="t b" x="250.0" y="472.5" text-anchor="middle">Interrupted (UI stop / goal deleted)</text>
+<text class="t" x="250.0" y="489.5" text-anchor="middle">→ status pending, &#x27;interrupted; will resume&#x27;</text>
+<text class="t" x="250.0" y="506.5" text-anchor="middle">(no verify, no reflection)</text>
+<rect class="nd proc" x="450.0" y="547.0" width="620.0" height="52.0" rx="8"/>
+<text class="t b" x="760.0" y="569.0" text-anchor="middle">VERIFY · run verify_command in the project sandbox</text>
+<text class="t" x="760.0" y="586.0" text-anchor="middle">timeout 300 s  →  {exit, output ≤ 1500}   (skipped when there is no command)</text>
+<rect class="nd proc" x="480.0" y="635.0" width="560.0" height="52.0" rx="8"/>
+<text class="t b" x="760.0" y="657.0" text-anchor="middle">REFLECT · big model, JSON only</text>
+<text class="t" x="760.0" y="674.0" text-anchor="middle">{verdict: done|retry|blocked, critique, next_steps[], lessons[]}</text>
+<rect class="chip c-big" x="490.0" y="626.0" width="33.2" height="17" rx="8.5"/>
+<text class="chip-t" x="506.6" y="638.4" text-anchor="middle">BIG</text>
+<rect class="nd proc" x="400.0" y="723.0" width="720.0" height="69.0" rx="8"/>
+<text class="t b" x="760.0" y="745.0" text-anchor="middle">Objective evidence outranks the model&#x27;s opinion</text>
+<text class="t" x="760.0" y="762.0" text-anchor="middle">exit ≠ 0 and verdict = done → forced retry;   exit = 0 and verdict = retry → forced done</text>
+<text class="t" x="760.0" y="779.0" text-anchor="middle">unparseable reply → decided from verification (done if exit 0, else retry)</text>
+<rect class="nd proc" x="75.0" y="635.0" width="350.0" height="52.0" rx="8"/>
+<text class="t b" x="250.0" y="657.0" text-anchor="middle">Lessons (≤ 4) → procedural memory</text>
+<text class="t" x="250.0" y="674.0" text-anchor="middle">tagged lesson + auto, scoped to the project</text>
+<polygon class="nd dec" points="760.0,832.0 865.0,860.5 760.0,889.0 655.0,860.5"/>
+<text class="t b" x="760.0" y="865.0" text-anchor="middle">verdict?</text>
+<rect class="nd end" x="91.1" y="992.0" width="277.9" height="52.0" rx="18"/>
+<text class="t b" x="230.0" y="1014.0" text-anchor="middle">done</text>
+<text class="t" x="230.0" y="1031.0" text-anchor="middle">status = done · result = final report</text>
+<rect class="nd err" x="445.0" y="992.0" width="230.0" height="69.0" rx="8"/>
+<text class="t b" x="560.0" y="1014.0" text-anchor="middle">blocked</text>
+<text class="t" x="560.0" y="1031.0" text-anchor="middle">needs a human / access</text>
+<text class="t" x="560.0" y="1048.0" text-anchor="middle">result = critique</text>
+<polygon class="nd dec" points="960.0,992.0 1125.0,1037.5 960.0,1083.0 795.0,1037.5"/>
+<text class="t b" x="960.0" y="1025.0" text-anchor="middle">retry</text>
+<text class="t" x="960.0" y="1042.0" text-anchor="middle">attempts left?  (attempt − first &lt;</text>
+<text class="t" x="960.0" y="1059.0" text-anchor="middle">max_reflections_per_goal = 3)</text>
+<rect class="nd err" x="795.0" y="1119.0" width="330.0" height="52.0" rx="8"/>
+<text class="t b" x="960.0" y="1141.0" text-anchor="middle">failed</text>
+<text class="t" x="960.0" y="1158.0" text-anchor="middle">&#x27;gave up after N attempts: &lt;critique&gt;&#x27;</text>
+<rect class="nd proc" x="1295.0" y="992.0" width="350.0" height="86.0" rx="8"/>
+<text class="t b" x="1470.0" y="1014.0" text-anchor="middle">Next prompt</text>
+<text class="t" x="1470.0" y="1031.0" text-anchor="middle">&#x27;Reflection on attempt N: &lt;critique&gt;</text>
+<text class="t" x="1470.0" y="1048.0" text-anchor="middle">Verification … Next steps …&#x27;</text>
+<text class="t" x="1470.0" y="1065.0" text-anchor="middle">→ ACT again, same agent + context</text>
+<rect class="nd proc" x="120.0" y="1231.0" width="660.0" height="86.0" rx="8"/>
+<text class="t b" x="450.0" y="1253.0" text-anchor="middle">Finish (done · blocked · failed)</text>
+<text class="t" x="450.0" y="1270.0" text-anchor="middle">finished = now · episodic memory &#x27;Task … → status after N attempt(s)&#x27;</text>
+<text class="t" x="450.0" y="1287.0" text-anchor="middle">on_finish → reflect_agent() (small model) · hook task_done</text>
+<text class="t" x="450.0" y="1304.0" text-anchor="middle">agent.save_session() so &#x27;open transcript&#x27; works</text>
+<rect class="nd proc" x="100.0" y="1353.0" width="700.0" height="52.0" rx="8"/>
+<text class="t b" x="450.0" y="1375.0" text-anchor="middle">Daemon._run_task():  planner.record(task) → goal journal</text>
+<text class="t" x="450.0" y="1392.0" text-anchor="middle">goal still active → last_planned = 0 → immediate re-plan with the new evidence</text>
+<rect class="nd err" x="1295.0" y="1211.0" width="350.0" height="69.0" rx="8"/>
+<text class="t b" x="1470.0" y="1233.0" text-anchor="middle">Model server unreachable at any step</text>
+<text class="t" x="1470.0" y="1250.0" text-anchor="middle">→ status pending, &#x27;model unavailable: …&#x27;</text>
+<text class="t" x="1470.0" y="1267.0" text-anchor="middle">retried on a later tick</text>
+<rect class="nd note" x="1295.0" y="1300.0" width="350.0" height="52.0" rx="8"/>
+<text class="t" x="1470.0" y="1322.0" text-anchor="middle">Daemon start: recover_interrupted()</text>
+<text class="t" x="1470.0" y="1339.0" text-anchor="middle">tasks left &#x27;active&#x27; by a crash → pending</text>
+<rect class="nd note" x="1295.0" y="1372.0" width="350.0" height="86.0" rx="8"/>
+<text class="t" x="1470.0" y="1394.0" text-anchor="middle">Controls (Tasks view)</text>
+<text class="t" x="1470.0" y="1411.0" text-anchor="middle">edit · delete · steer (live agent.steer)</text>
+<text class="t" x="1470.0" y="1428.0" text-anchor="middle">stop (interrupt) · retry failed/blocked/done</text>
+<text class="t" x="1470.0" y="1445.0" text-anchor="middle">open transcript (session id)</text>
+<text class="cap-b" x="40.0" y="24.0" text-anchor="start">WHERE TASKS COME FROM</text>
+</svg></div></section>
+<section id="goals"><h2><span class="n">08</span>Goals: the long-horizon planner</h2><p class="lead">A goal is a vision plus success criteria. The planner (big model) assesses progress, queues the next one or two tasks, and is called again whenever a task finishes, until it can show every criterion is met.</p><div class="card"><svg class="dg" viewBox="0 0 1700 1294" width="1700" height="1294" xmlns="http://www.w3.org/2000/svg" role="img"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<path class="edge " d="M240.0,72.0 L240.0,90.0 L520.0,90.0 L520.0,108.0" marker-end="url(#arr)"/>
+<path class="edge " d="M640.0,72.0 L640.0,90.0 L520.0,90.0 L520.0,108.0" marker-end="url(#arr)"/>
+<path class="edge " d="M520.0,160.0 L520.0,182.0 L520.0,204.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="485.0" y="162.0" width="70.0" height="17" rx="5"/>
+<text class="lbl" x="520.0" y="175.0" text-anchor="middle">every tick</text>
+<path class="edge " d="M520.0,256.0 L520.0,274.0 L520.0,292.0" marker-end="url(#arr)"/>
+<path class="edge dash" d="M650.0,320.5 L845.0,320.5 L1040.0,320.5" marker-end="url(#arr-d)"/>
+<path class="edge " d="M520.0,349.0 L520.0,369.0 L520.0,389.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="506.0" y="350.0" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="520.0" y="363.0" text-anchor="middle">yes</text>
+<path class="edge " d="M520.0,458.0 L520.0,476.0 L520.0,494.0" marker-end="url(#arr)"/>
+<path class="edge " d="M520.0,563.0 L520.0,581.0 L520.0,599.0" marker-end="url(#arr)"/>
+<path class="edge " d="M785.8,627.5 L922.9,627.5 L1060.0,627.5" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="843.3" y="618.5" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="854.3" y="631.5" text-anchor="middle">no</text>
+<path class="edge " d="M520.0,656.0 L520.0,676.0 L520.0,696.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="506.0" y="657.0" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="520.0" y="670.0" text-anchor="middle">yes</text>
+<path class="edge " d="M320.0,724.5 L260.0,724.5 L260.0,833.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="231.0" y="769.8" width="58.0" height="17" rx="5"/>
+<text class="lbl" x="260.0" y="782.8" text-anchor="middle">achieved</text>
+<path class="edge " d="M520.0,753.0 L520.0,793.0 L640.0,793.0 L640.0,833.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="545.0" y="784.0" width="70.0" height="17" rx="5"/>
+<text class="lbl" x="580.0" y="797.0" text-anchor="middle">needs_user</text>
+<path class="edge " d="M720.0,724.5 L1100.0,724.5 L1100.0,833.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="884.0" y="715.5" width="52.0" height="17" rx="5"/>
+<text class="lbl" x="910.0" y="728.5" text-anchor="middle">working</text>
+<path class="edge " d="M1100.0,936.0 L1100.0,953.0 L1100.0,970.0" marker-end="url(#arr)"/>
+<path class="edge " d="M1100.0,1039.0 L1100.0,1056.0 L1100.0,1073.0" marker-end="url(#arr)"/>
+<path class="edge " d="M1335.0,1099.0 L1540.0,1099.0 L1540.0,902.0" marker-end="url(#arr)"/>
+<path class="edge " d="M1540.0,902.0 L1540.0,1229.5 L1335.0,1229.5" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="1466.0" y="1126.0" width="148.0" height="17" rx="5"/>
+<text class="lbl" x="1540.0" y="1139.0" text-anchor="middle">done / failed / blocked</text>
+<path class="edge loop" d="M865.0,1229.5 L26.0,1229.5 L26.0,230.0 L200.0,230.0" marker-end="url(#arr-a)"/>
+<rect class="lbl-bg" x="54.0" y="1220.5" width="124.0" height="17" rx="5"/>
+<text class="lbl" x="116.0" y="1233.5" text-anchor="middle">loop until achieved</text>
+<rect class="nd entry" x="74.2" y="20.0" width="331.5" height="52.0" rx="18"/>
+<text class="t b" x="240.0" y="42.0" text-anchor="middle">You: Goals view · /goal · API</text>
+<text class="t" x="240.0" y="59.0" text-anchor="middle">title, vision, success criteria, priority 1-5</text>
+<rect class="nd entry" x="475.0" y="20.0" width="330.0" height="52.0" rx="18"/>
+<text class="t b" x="640.0" y="42.0" text-anchor="middle">Promoted idea (size = goal)</text>
+<text class="t" x="640.0" y="59.0" text-anchor="middle">from the daemon, a reflection or you</text>
+<rect class="nd store" x="200.0" y="108.0" width="640.0" height="52.0" rx="6"/>
+<path class="nd-line" d="M200.0,116.0 Q520.0,124.0 840.0,116.0"/>
+<text class="t b" x="520.0" y="130.0" text-anchor="middle">Goal  ·  status = active</text>
+<text class="t" x="520.0" y="147.0" text-anchor="middle">vision · success[] · journal (last 200) · progress 0-100 · assessment · priority</text>
+<rect class="nd proc" x="200.0" y="204.0" width="640.0" height="52.0" rx="8"/>
+<text class="t b" x="520.0" y="226.0" text-anchor="middle">Daemon._advance_goals()  (one planning call at a time)</text>
+<text class="t" x="520.0" y="243.0" text-anchor="middle">active goals, highest priority first, skipping archived projects</text>
+<polygon class="nd dec" points="520.0,292.0 650.0,320.5 520.0,349.0 390.0,320.5"/>
+<text class="t b" x="520.0" y="325.0" text-anchor="middle">Plan this goal now?</text>
+<rect class="nd note" x="1040.0" y="269.0" width="520.0" height="103.0" rx="8"/>
+<text class="t" x="1300.0" y="291.0" text-anchor="middle">Yes, if any of:</text>
+<text class="t" x="1300.0" y="308.0" text-anchor="middle">• forced (Plan now button / note answering a question)</text>
+<text class="t" x="1300.0" y="325.0" text-anchor="middle">• review due: now ≥ next_review (goal_review_minutes = 60)</text>
+<text class="t" x="1300.0" y="342.0" text-anchor="middle">• idle: no open tasks and ≥ 600 s since the last plan</text>
+<text class="t" x="1300.0" y="359.0" text-anchor="middle">Skipped when the daily budget is 0 and none of the above forced it</text>
+<rect class="nd proc" x="200.0" y="389.0" width="640.0" height="69.0" rx="8"/>
+<text class="t b" x="520.0" y="411.0" text-anchor="middle">Budget</text>
+<text class="t" x="520.0" y="428.0" text-anchor="middle">n = min( max(0, 2 − open tasks), goal_daily_tasks (6) − tasks_today )</text>
+<text class="t" x="520.0" y="445.0" text-anchor="middle">schedule_review(): next_review = now + 60 min</text>
+<rect class="nd proc" x="200.0" y="494.0" width="640.0" height="69.0" rx="8"/>
+<text class="t b" x="520.0" y="516.0" text-anchor="middle">Planner prompt (big model, ≤ 1400 tokens, temp 0.3)</text>
+<text class="t" x="520.0" y="533.0" text-anchor="middle">GOAL · VISION · SUCCESS CRITERIA · last 12 tasks with results ·</text>
+<text class="t" x="520.0" y="550.0" text-anchor="middle">last 12 journal entries · 6 recent procedural lessons · project file tree (80 files)</text>
+<rect class="chip c-big" x="210.0" y="485.0" width="33.2" height="17" rx="8.5"/>
+<text class="chip-t" x="226.6" y="497.4" text-anchor="middle">BIG</text>
+<polygon class="nd dec" points="520.0,599.0 785.8,627.5 520.0,656.0 254.2,627.5"/>
+<text class="t b" x="520.0" y="632.0" text-anchor="middle">Reply is JSON?  {assessment, progress, status, question, tasks[]}</text>
+<rect class="nd err" x="1060.0" y="601.5" width="480.0" height="52.0" rx="8"/>
+<text class="t b" x="1300.0" y="623.5" text-anchor="middle">journal &#x27;error&#x27;, no tasks queued</text>
+<text class="t" x="1300.0" y="640.5" text-anchor="middle">(model unavailable or non-JSON; retried after cooldown)</text>
+<polygon class="nd dec" points="520.0,696.0 720.0,724.5 520.0,753.0 320.0,724.5"/>
+<text class="t b" x="520.0" y="729.0" text-anchor="middle">Store progress + assessment, then status?</text>
+<rect class="nd end" x="115.0" y="833.0" width="290.0" height="103.0" rx="18"/>
+<text class="t b" x="260.0" y="855.0" text-anchor="middle">status = achieved</text>
+<text class="t" x="260.0" y="872.0" text-anchor="middle">only if no open tasks remain:</text>
+<text class="t" x="260.0" y="889.0" text-anchor="middle">goal → achieved · progress 100</text>
+<text class="t" x="260.0" y="906.0" text-anchor="middle">episodic memory &#x27;Goal achieved&#x27;</text>
+<text class="t" x="260.0" y="923.0" text-anchor="middle">hook goal_achieved · notify ★</text>
+<rect class="nd err" x="490.0" y="833.0" width="300.0" height="86.0" rx="8"/>
+<text class="t b" x="640.0" y="855.0" text-anchor="middle">status = needs_user</text>
+<text class="t" x="640.0" y="872.0" text-anchor="middle">goal → paused · question set</text>
+<text class="t" x="640.0" y="889.0" text-anchor="middle">journal &#x27;question&#x27; · notify &#x27;?&#x27;</text>
+<text class="t" x="640.0" y="906.0" text-anchor="middle">answer with a note → active + re-plan</text>
+<rect class="nd proc" x="915.0" y="833.0" width="370.0" height="103.0" rx="8"/>
+<text class="t b" x="1100.0" y="855.0" text-anchor="middle">status = working</text>
+<text class="t" x="1100.0" y="872.0" text-anchor="middle">queue ≤ n tasks (title ≤ 120 chars)</text>
+<text class="t" x="1100.0" y="889.0" text-anchor="middle">skip titles ≥ 0.7 similar to existing</text>
+<text class="t" x="1100.0" y="906.0" text-anchor="middle">clamp priority 1-5, estimate 5-480 min</text>
+<text class="t" x="1100.0" y="923.0" text-anchor="middle">due = now + estimate; context = goal brief</text>
+<rect class="nd proc" x="890.0" y="970.0" width="420.0" height="69.0" rx="8"/>
+<text class="t b" x="1100.0" y="992.0" text-anchor="middle">Nothing queued, none open, n &gt; 0?</text>
+<text class="t" x="1100.0" y="1009.0" text-anchor="middle">add &#x27;Take the next step on: &lt;goal&gt;&#x27; (30 min)</text>
+<text class="t" x="1100.0" y="1026.0" text-anchor="middle">so a working goal always has a trackable next task</text>
+<rect class="nd proc" x="865.0" y="1073.0" width="470.0" height="52.0" rx="8"/>
+<text class="t b" x="1100.0" y="1095.0" text-anchor="middle">tasks_today += queued · journal &#x27;plan&#x27; (progress)</text>
+<text class="t" x="1100.0" y="1112.0" text-anchor="middle">hook goal_planned · notify ◆ goal (progress%): queued …</text>
+<rect class="nd store" x="1415.0" y="833.0" width="250.0" height="69.0" rx="6"/>
+<path class="nd-line" d="M1415.0,841.0 Q1540.0,849.0 1665.0,841.0"/>
+<text class="t b" x="1540.0" y="855.0" text-anchor="middle">Tasks (status pending)</text>
+<text class="t" x="1540.0" y="872.0" text-anchor="middle">see the Task diagram:</text>
+<text class="t" x="1540.0" y="889.0" text-anchor="middle">act → verify → reflect</text>
+<rect class="nd proc" x="865.0" y="1195.0" width="470.0" height="69.0" rx="8"/>
+<text class="t b" x="1100.0" y="1217.0" text-anchor="middle">Task finishes → planner.record()</text>
+<text class="t" x="1100.0" y="1234.0" text-anchor="middle">journal &#x27;task&#x27;: &#x27;&lt;title&gt; → status. result&#x27;</text>
+<text class="t" x="1100.0" y="1251.0" text-anchor="middle">goal.last_planned = 0 → planned again on the next tick</text>
+<rect class="nd note" x="40.0" y="1006.0" width="380.0" height="103.0" rx="8"/>
+<text class="t" x="230.0" y="1028.0" text-anchor="middle">User controls on a goal</text>
+<text class="t" x="230.0" y="1045.0" text-anchor="middle">edit title / vision / criteria / priority / progress</text>
+<text class="t" x="230.0" y="1062.0" text-anchor="middle">pause · resume · archive</text>
+<text class="t" x="230.0" y="1079.0" text-anchor="middle">Plan now · notes steer the planner</text>
+<text class="t" x="230.0" y="1096.0" text-anchor="middle">delete: interrupts running tasks, drops queued ones</text>
+<rect class="nd note" x="450.0" y="1006.0" width="400.0" height="103.0" rx="8"/>
+<text class="t" x="650.0" y="1028.0" text-anchor="middle">Planner rules (system prompt)</text>
+<text class="t" x="650.0" y="1045.0" text-anchor="middle">• ≤ n tasks, each small and concretely verifiable</text>
+<text class="t" x="650.0" y="1062.0" text-anchor="middle">• never repeat done / queued tasks</text>
+<text class="t" x="650.0" y="1079.0" text-anchor="middle">• achieved only if EVERY criterion is met by evidence</text>
+<text class="t" x="650.0" y="1096.0" text-anchor="middle">• never destructive or out-of-project work</text>
+</svg></div></section>
+<section id="daemon"><h2><span class="n">09</span>Daemon: heartbeat, scheduling and the idea inbox</h2><p class="lead">A single asyncio loop that launches ready tasks, advances goals one planning call at a time, and when idle runs up to six heartbeat cycles a day (idea generation + lesson consolidation).</p><div class="card"><svg class="dg" viewBox="0 0 1720 932" width="1720" height="932" xmlns="http://www.w3.org/2000/svg" role="img"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<path class="edge " d="M460.0,72.0 L460.0,90.0 L460.0,108.0" marker-end="url(#arr)"/>
+<path class="edge " d="M460.0,160.0 L460.0,177.0 L460.0,194.0" marker-end="url(#arr)"/>
+<path class="edge " d="M590.0,222.5 L702.5,222.5 L815.0,222.5" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="632.2" y="213.5" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="646.2" y="226.5" text-anchor="middle">yes</text>
+<path class="edge " d="M460.0,251.0 L460.0,270.0 L460.0,289.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="449.0" y="251.5" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="460.0" y="264.5" text-anchor="middle">no</text>
+<path class="edge " d="M460.0,392.0 L460.0,409.0 L460.0,426.0" marker-end="url(#arr)"/>
+<path class="edge " d="M460.0,495.0 L460.0,512.0 L460.0,529.0" marker-end="url(#arr)"/>
+<path class="edge " d="M460.0,603.0 L460.0,624.0 L460.0,645.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="446.0" y="604.5" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="460.0" y="617.5" text-anchor="middle">yes</text>
+<path class="edge " d="M695.0,566.0 L725.0,566.0 L725.0,281.0 L1030.0,281.0 L1030.0,257.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="714.0" y="527.0" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="725.0" y="540.0" text-anchor="middle">no</text>
+<path class="edge " d="M360.0,697.0 L360.0,719.0 L250.0,719.0 L250.0,741.0" marker-end="url(#arr)"/>
+<path class="edge " d="M560.0,697.0 L560.0,719.0 L760.0,719.0 L760.0,741.0" marker-end="url(#arr)"/>
+<path class="edge " d="M250.0,810.0 L250.0,830.0 L348.0,830.0 L348.0,850.0" marker-end="url(#arr)"/>
+<path class="edge " d="M760.0,810.0 L760.0,830.0 L572.0,830.0 L572.0,850.0" marker-end="url(#arr)"/>
+<path class="edge loop" d="M740.0,876.0 L1030.0,876.0 L1030.0,257.0" marker-end="url(#arr-a)"/>
+<rect class="lbl-bg" x="980.0" y="781.0" width="100.0" height="17" rx="5"/>
+<text class="lbl" x="1030.0" y="794.0" text-anchor="middle">back to waiting</text>
+<path class="edge loop" d="M1030.0,188.0 L1030.0,134.0 L729.6,134.0" marker-end="url(#arr-a)"/>
+<rect class="lbl-bg" x="862.8" y="125.0" width="34.0" height="17" rx="5"/>
+<text class="lbl" x="879.8" y="138.0" text-anchor="middle">loop</text>
+<path class="edge dash" d="M1430.0,331.0 L1430.0,345.0 L1430.0,359.0" marker-end="url(#arr-d)"/>
+<path class="edge " d="M1430.0,411.0 L1430.0,425.0 L1430.0,439.0" marker-end="url(#arr)"/>
+<path class="edge " d="M1430.0,491.0 L1430.0,506.0 L1430.0,521.0" marker-end="url(#arr)"/>
+<path class="edge " d="M1430.0,578.0 L1430.0,596.0 L1430.0,614.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="1416.0" y="578.0" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="1430.0" y="591.0" text-anchor="middle">yes</text>
+<path class="edge " d="M1600.0,549.5 L1612.0,549.5 L1700.0,549.5 L1700.0,736.0 L1660.0,736.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="1595.0" y="540.5" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="1606.0" y="553.5" text-anchor="middle">no</text>
+<rect class="nd entry" x="200.0" y="20.0" width="520.0" height="52.0" rx="18"/>
+<text class="t b" x="460.0" y="42.0" text-anchor="middle">Daemon.run_forever()</text>
+<text class="t" x="460.0" y="59.0" text-anchor="middle">recover_interrupted(): tasks left &#x27;active&#x27; → pending (notify)</text>
+<rect class="nd proc" x="190.4" y="108.0" width="539.2" height="52.0" rx="8"/>
+<text class="t b" x="460.0" y="130.0" text-anchor="middle">Tick</text>
+<text class="t" x="460.0" y="147.0" text-anchor="middle">_roll_day() resets cycles_today at midnight · _reap() finished asyncio tasks</text>
+<polygon class="nd dec" points="460.0,194.0 590.0,222.5 460.0,251.0 330.0,222.5"/>
+<text class="t b" x="460.0" y="227.0" text-anchor="middle">paused (UI Pause / API)?</text>
+<rect class="nd proc" x="815.0" y="188.0" width="430.0" height="69.0" rx="8"/>
+<text class="t b" x="1030.0" y="210.0" text-anchor="middle">Wait on wake() or min(30 s, interval)</text>
+<text class="t" x="1030.0" y="227.0" text-anchor="middle">wake() fires on: submit, task end, plan end,</text>
+<text class="t" x="1030.0" y="244.0" text-anchor="middle">user turn end, settings change, plan_now</text>
+<rect class="nd proc" x="210.0" y="289.0" width="500.0" height="103.0" rx="8"/>
+<text class="t b" x="460.0" y="311.0" text-anchor="middle">1 · _launch_ready()</text>
+<text class="t" x="460.0" y="328.0" text-anchor="middle">free = max_parallel_goals (2) − running</text>
+<text class="t" x="460.0" y="345.0" text-anchor="middle">candidates: pending tasks, goal active, project not archived</text>
+<text class="t" x="460.0" y="362.0" text-anchor="middle">user_turns &gt; 0 → only source = user or priority 5</text>
+<text class="t" x="460.0" y="379.0" text-anchor="middle">sort by weight → one asyncio task per slot</text>
+<rect class="nd proc" x="210.0" y="426.0" width="500.0" height="69.0" rx="8"/>
+<text class="t b" x="460.0" y="448.0" text-anchor="middle">2 · _advance_goals()</text>
+<text class="t" x="460.0" y="465.0" text-anchor="middle">if no planning call is in flight: first goal needing a plan → _plan()</text>
+<text class="t" x="460.0" y="482.0" text-anchor="middle">(see the Goal diagram)</text>
+<rect class="chip c-big" x="220.0" y="417.0" width="33.2" height="17" rx="8.5"/>
+<text class="chip-t" x="236.6" y="429.4" text-anchor="middle">BIG</text>
+<polygon class="nd dec" points="460.0,529.0 695.0,566.0 460.0,603.0 225.0,566.0"/>
+<text class="t b" x="460.0" y="562.0" text-anchor="middle">Idle (no tasks, no planning) and loop time ≥ next_cycle</text>
+<text class="t" x="460.0" y="579.0" text-anchor="middle">and cycles_today &lt; reflection_cycles (6)?</text>
+<rect class="nd proc" x="210.0" y="645.0" width="500.0" height="52.0" rx="8"/>
+<text class="t b" x="460.0" y="667.0" text-anchor="middle">3 · _cycle()  (heartbeat, every 24 h / 6 = 4 h)</text>
+<text class="t" x="460.0" y="684.0" text-anchor="middle">cycles_today += 1 · saved to daemon.json</text>
+<rect class="nd proc" x="40.0" y="741.0" width="420.0" height="69.0" rx="8"/>
+<text class="t b" x="250.0" y="763.0" text-anchor="middle">Idea cycle  runtime._ideate()</text>
+<text class="t" x="250.0" y="780.0" text-anchor="middle">rotate projects (active goals first, skip archived)</text>
+<text class="t" x="250.0" y="797.0" text-anchor="middle">ideate(): big model → ≤ 3 ideas (task | goal)</text>
+<rect class="chip c-big" x="50.0" y="732.0" width="33.2" height="17" rx="8.5"/>
+<text class="chip-t" x="66.6" y="744.4" text-anchor="middle">BIG</text>
+<rect class="nd proc" x="535.0" y="741.0" width="450.0" height="69.0" rx="8"/>
+<text class="t b" x="760.0" y="763.0" text-anchor="middle">Improvement cycle  consolidate_lessons()</text>
+<text class="t" x="760.0" y="780.0" text-anchor="middle">last 10 tasks&#x27; last 2 critiques → small model →</text>
+<text class="t" x="760.0" y="797.0" text-anchor="middle">≤ 3 imperative rules → procedural (shared)</text>
+<rect class="chip c-small" x="545.0" y="732.0" width="46.0" height="17" rx="8.5"/>
+<text class="chip-t" x="568.0" y="744.4" text-anchor="middle">SMALL</text>
+<rect class="nd proc" x="180.0" y="850.0" width="560.0" height="52.0" rx="8"/>
+<text class="t b" x="460.0" y="872.0" text-anchor="middle">hook heartbeat {cycle, ideas, lessons} · notify &#x27;cycle n/6: …&#x27;</text>
+<text class="t" x="460.0" y="889.0" text-anchor="middle">auto_approve_ideas → wake() so promoted tasks start now</text>
+<rect class="nd note" x="1197.2" y="279.0" width="465.5" height="52.0" rx="8"/>
+<text class="t" x="1430.0" y="301.0" text-anchor="middle">IDEA LIFECYCLE</text>
+<text class="t" x="1430.0" y="318.0" text-anchor="middle">sources: daemon cycle · Brainstorm button · reflection pass · you</text>
+<rect class="nd store" x="1193.9" y="359.0" width="472.2" height="52.0" rx="6"/>
+<path class="nd-line" d="M1193.9,367.0 Q1430.0,375.0 1666.1,367.0"/>
+<text class="t b" x="1430.0" y="381.0" text-anchor="middle">Idea (status new)</text>
+<text class="t" x="1430.0" y="398.0" text-anchor="middle">title · description · size task|goal · acceptance · verify_command</text>
+<rect class="nd proc" x="1220.0" y="439.0" width="420.0" height="52.0" rx="8"/>
+<text class="t b" x="1430.0" y="461.0" text-anchor="middle">Dedupe at creation</text>
+<text class="t" x="1430.0" y="478.0" text-anchor="middle">title Jaccard ≥ 0.6 vs ideas, tasks, goals → dropped</text>
+<polygon class="nd dec" points="1430.0,521.0 1600.0,549.5 1430.0,578.0 1260.0,549.5"/>
+<text class="t b" x="1430.0" y="554.0" text-anchor="middle">auto_approve_ideas and size = task?</text>
+<rect class="nd proc" x="1200.0" y="614.0" width="460.0" height="52.0" rx="8"/>
+<text class="t b" x="1430.0" y="636.0" text-anchor="middle">promote_to_task() → task pending (source idea)</text>
+<text class="t" x="1430.0" y="653.0" text-anchor="middle">idea status promoted, promoted_to task:&lt;id&gt;</text>
+<rect class="nd proc" x="1200.0" y="710.0" width="460.0" height="52.0" rx="8"/>
+<text class="t b" x="1430.0" y="732.0" text-anchor="middle">Otherwise the idea waits in the inbox:</text>
+<text class="t" x="1430.0" y="749.0" text-anchor="middle">Promote → task or goal · Edit · Dismiss · Delete</text>
+</svg></div></section>
+<section id="reflect"><h2><span class="n">10</span>Reflection pass: turning a session into memories and ideas</h2><p class="lead">Runs after chat turns and finished tasks, on the small model, so the big model stays free for real work.</p><div class="card"><svg class="dg" viewBox="0 0 1400 636" width="1400" height="636" xmlns="http://www.w3.org/2000/svg" role="img"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<path class="edge " d="M420.0,72.0 L420.0,88.0 L420.0,104.0" marker-end="url(#arr)"/>
+<path class="edge " d="M570.0,132.5 L700.0,132.5 L830.0,132.5" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="624.0" y="123.5" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="635.0" y="136.5" text-anchor="middle">no</text>
+<path class="edge " d="M420.0,161.0 L420.0,178.0 L420.0,195.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="406.0" y="160.5" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="420.0" y="173.5" text-anchor="middle">yes</text>
+<path class="edge " d="M420.0,264.0 L420.0,281.0 L420.0,298.0" marker-end="url(#arr)"/>
+<path class="edge " d="M420.0,350.0 L420.0,367.0 L420.0,384.0" marker-end="url(#arr)"/>
+<path class="edge " d="M420.0,436.0 L420.0,461.0 L170.0,461.0 L170.0,486.0" marker-end="url(#arr)"/>
+<path class="edge " d="M420.0,436.0 L420.0,461.0 L570.0,461.0 L570.0,486.0" marker-end="url(#arr)"/>
+<path class="edge " d="M420.0,436.0 L420.0,461.0 L980.0,461.0 L980.0,486.0" marker-end="url(#arr)"/>
+<rect class="nd entry" x="96.8" y="20.0" width="646.4" height="52.0" rx="18"/>
+<text class="t b" x="420.0" y="42.0" text-anchor="middle">Trigger</text>
+<text class="t" x="420.0" y="59.0" text-anchor="middle">end of every web chat turn · every finished task (on_finish) · not CLI chat or channel turns</text>
+<polygon class="nd dec" points="420.0,104.0 570.0,132.5 420.0,161.0 270.0,132.5"/>
+<text class="t b" x="420.0" y="137.0" text-anchor="middle">reflect_after_turns enabled?</text>
+<rect class="nd end" x="830.0" y="115.0" width="260.0" height="35.0" rx="18"/>
+<text class="t b" x="960.0" y="137.0" text-anchor="middle">Skip (never raises)</text>
+<rect class="nd proc" x="120.0" y="195.0" width="600.0" height="69.0" rx="8"/>
+<text class="t b" x="420.0" y="217.0" text-anchor="middle">transcript(agent.ctx.messages)</text>
+<text class="t" x="420.0" y="234.0" text-anchor="middle">from the last user message on: USER / AGENT / called tool(args≤200) / RESULT≤400</text>
+<text class="t" x="420.0" y="251.0" text-anchor="middle">keeps the newest 14,000 chars</text>
+<rect class="nd proc" x="120.0" y="298.0" width="600.0" height="52.0" rx="8"/>
+<text class="t b" x="420.0" y="320.0" text-anchor="middle">One reflection at a time (asyncio lock)</text>
+<text class="t" x="420.0" y="337.0" text-anchor="middle">less than 80 chars of transcript → nothing to learn</text>
+<rect class="nd proc" x="70.0" y="384.0" width="700.0" height="52.0" rx="8"/>
+<text class="t b" x="420.0" y="406.0" text-anchor="middle">small.complete(REFLECT_SYSTEM + already remembered + known titles + session)</text>
+<text class="t" x="420.0" y="423.0" text-anchor="middle">JSON: {summary, facts[], lessons[], ideas[]}  (≤ 1500 tokens, temp 0.3)</text>
+<rect class="chip c-small" x="80.0" y="375.0" width="46.0" height="17" rx="8.5"/>
+<text class="chip-t" x="103.0" y="387.4" text-anchor="middle">SMALL</text>
+<rect class="nd proc" x="25.0" y="486.0" width="290.0" height="120.0" rx="8"/>
+<text class="t b" x="170.0" y="508.0" text-anchor="middle">Memories (≤ 8 per pass)</text>
+<text class="t" x="170.0" y="525.0" text-anchor="middle">summary → episodic</text>
+<text class="t" x="170.0" y="542.0" text-anchor="middle">facts (≤ 3) → semantic</text>
+<text class="t" x="170.0" y="559.0" text-anchor="middle">lessons (≤ 3) → procedural</text>
+<text class="t" x="170.0" y="576.0" text-anchor="middle">each ≤ 600 chars, tag &#x27;reflection&#x27;;</text>
+<text class="t" x="170.0" y="593.0" text-anchor="middle">near-duplicates folded into existing</text>
+<rect class="nd proc" x="425.0" y="486.0" width="290.0" height="103.0" rx="8"/>
+<text class="t b" x="570.0" y="508.0" text-anchor="middle">Ideas (≤ 3)</text>
+<text class="t" x="570.0" y="525.0" text-anchor="middle">title not ≥ 0.6 similar to known ones</text>
+<text class="t" x="570.0" y="542.0" text-anchor="middle">size task|goal → idea inbox</text>
+<text class="t" x="570.0" y="559.0" text-anchor="middle">source = reflection</text>
+<text class="t" x="570.0" y="576.0" text-anchor="middle">(goal-size ideas wait for you)</text>
+<rect class="nd proc" x="815.0" y="486.0" width="330.0" height="86.0" rx="8"/>
+<text class="t b" x="980.0" y="508.0" text-anchor="middle">Announce</text>
+<text class="t" x="980.0" y="525.0" text-anchor="middle">hook reflection {memories, ideas}</text>
+<text class="t" x="980.0" y="542.0" text-anchor="middle">UI events: ideas · memory · notice</text>
+<text class="t" x="980.0" y="559.0" text-anchor="middle">&#x27;Reflection filed 2 memories and 1 idea&#x27;</text>
+</svg></div></section>
+<section id="tools"><h2><span class="n">11</span>Tool layers and subagents</h2><p class="lead">Registries are forked, not copied, so MCP servers and plugins added from the UI reach agents that are already running.</p><div class="card"><svg class="dg" viewBox="0 0 1500 564" width="1500" height="564" xmlns="http://www.w3.org/2000/svg" role="img"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker><marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<path class="edge " d="M200.0,89.0 L200.0,54.5 L700.0,54.5 L700.0,20.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="427.0" y="45.5" width="46.0" height="17" rx="5"/>
+<text class="lbl" x="450.0" y="58.5" text-anchor="middle">fork()</text>
+<path class="edge " d="M700.0,106.0 L700.0,63.0 L1250.0,63.0 L1250.0,20.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="952.0" y="54.0" width="46.0" height="17" rx="5"/>
+<text class="lbl" x="975.0" y="67.0" text-anchor="middle">fork()</text>
+<path class="edge " d="M1250.0,89.0 L1250.0,237.0 L925.0,237.0" marker-end="url(#arr)"/>
+<path class="edge " d="M595.0,237.0 L517.5,237.0 L440.0,237.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="545.2" y="228.0" width="22.0" height="17" rx="5"/>
+<text class="lbl" x="556.2" y="241.0" text-anchor="middle">no</text>
+<path class="edge " d="M760.0,274.0 L760.0,292.0 L760.0,310.0" marker-end="url(#arr)"/>
+<rect class="lbl-bg" x="746.0" y="274.0" width="28.0" height="17" rx="5"/>
+<text class="lbl" x="760.0" y="287.0" text-anchor="middle">yes</text>
+<path class="edge " d="M760.0,379.0 L760.0,396.0 L760.0,413.0" marker-end="url(#arr)"/>
+<path class="edge " d="M760.0,465.0 L760.0,482.0 L760.0,499.0" marker-end="url(#arr)"/>
+<rect class="nd proc" x="50.0" y="20.0" width="300.0" height="69.0" rx="8"/>
+<text class="t b" x="200.0" y="42.0" text-anchor="middle">Global registry</text>
+<text class="t" x="200.0" y="59.0" text-anchor="middle">MCP server tools · plugin tools</text>
+<text class="t" x="200.0" y="76.0" text-anchor="middle">(hot-added from the UI)</text>
+<rect class="nd proc" x="485.0" y="20.0" width="430.0" height="86.0" rx="8"/>
+<text class="t b" x="700.0" y="42.0" text-anchor="middle">Scope registry (fork per project)</text>
+<text class="t" x="700.0" y="59.0" text-anchor="middle">read/write/edit/list/grep/bash · view_image</text>
+<text class="t" x="700.0" y="76.0" text-anchor="middle">read_skill_file · run_skill_script · use_skill_asset</text>
+<text class="t" x="700.0" y="93.0" text-anchor="middle">canvas_* · browser_* (if enabled)</text>
+<rect class="nd proc" x="1060.0" y="20.0" width="380.0" height="69.0" rx="8"/>
+<text class="t b" x="1250.0" y="42.0" text-anchor="middle">Agent registry (fork per agent)</text>
+<text class="t" x="1250.0" y="59.0" text-anchor="middle">load_skill · memory_add · memory_search</text>
+<text class="t" x="1250.0" y="76.0" text-anchor="middle">scratchpad_set · todo_write · spawn_subagent</text>
+<polygon class="nd dec" points="760.0,200.0 925.0,237.0 760.0,274.0 595.0,237.0"/>
+<text class="t b" x="760.0" y="233.0" text-anchor="middle">spawn_subagent(task)</text>
+<text class="t" x="760.0" y="250.0" text-anchor="middle">depth &lt; 2 (MAX_SUBAGENT_DEPTH)?</text>
+<rect class="nd err" x="80.0" y="211.0" width="360.0" height="52.0" rx="8"/>
+<text class="t b" x="260.0" y="233.0" text-anchor="middle">&#x27;ERROR: subagent depth limit reached;</text>
+<text class="t" x="260.0" y="250.0" text-anchor="middle">do this task yourself&#x27;</text>
+<rect class="nd proc" x="440.0" y="310.0" width="640.0" height="69.0" rx="8"/>
+<text class="t b" x="760.0" y="332.0" text-anchor="middle">New Agent  name main/sub  depth + 1</text>
+<text class="t" x="760.0" y="349.0" text-anchor="middle">same models, skills, memory, hooks, project, tool registry</text>
+<text class="t" x="760.0" y="366.0" text-anchor="middle">fresh empty context · extra instructions: &#x27;focused subagent, return a compact report&#x27;</text>
+<rect class="nd proc" x="500.0" y="413.0" width="520.0" height="52.0" rx="8"/>
+<text class="t b" x="760.0" y="435.0" text-anchor="middle">run_to_completion(task) → final text</text>
+<text class="t" x="760.0" y="452.0" text-anchor="middle">own loop, compaction and steering; no reflection pass</text>
+<rect class="chip c-big" x="510.0" y="404.0" width="33.2" height="17" rx="8.5"/>
+<text class="chip-t" x="526.6" y="416.4" text-anchor="middle">BIG</text>
+<rect class="nd end" x="450.0" y="499.0" width="620.0" height="35.0" rx="18"/>
+<text class="t b" x="760.0" y="521.0" text-anchor="middle">Report truncated to 6000 chars → returned as the parent&#x27;s tool result</text>
+<rect class="nd note" x="1125.0" y="320.0" width="330.0" height="69.0" rx="8"/>
+<text class="t" x="1290.0" y="342.0" text-anchor="middle">Why</text>
+<text class="t" x="1290.0" y="359.0" text-anchor="middle">side work stays out of the parent&#x27;s</text>
+<text class="t" x="1290.0" y="376.0" text-anchor="middle">context window; only the report returns.</text>
+<text class="cap" x="40.0" y="150.0" text-anchor="start">Forks see their parent live: a server or plugin added from the UI reaches agents that are already running.</text>
+</svg></div></section>
+<section id="models"><h2><span class="n">12</span>Model routing: who does what</h2><p class="lead">Four roles, each configurable independently.</p>
+<div class="tw"><table>
+<tr><th>Operation</th><th>Where</th><th>Big</th><th>Small</th><th>Vision</th><th>Embed</th><th>Notes</th></tr>
+<tr><td>Chat / task agent loop</td><td><code>Agent.run</code></td><td class="yes">●</td><td></td><td></td><td></td><td>streamed, with tool schemas; images are attached to the user message as <code>image_url</code> parts</td></tr>
+<tr><td>Memory recall (per message, <code>memory_search</code>)</td><td><code>MemoryStore.asearch</code></td><td></td><td></td><td></td><td class="yes">●</td><td>keyword fallback needs no model</td></tr>
+<tr><td>Compaction: distill + fold</td><td><code>ContextManager</code></td><td></td><td class="yes">●</td><td></td><td></td><td>deterministic fallback if the small model fails</td></tr>
+<tr><td>Task reflection (verdict)</td><td><code>TaskRunner._reflect</code></td><td class="yes">●</td><td></td><td></td><td></td><td>≤ 700 tokens, temp 0.1</td></tr>
+<tr><td>Goal planner</td><td><code>Planner.plan</code></td><td class="yes">●</td><td></td><td></td><td></td><td>≤ 1400 tokens, temp 0.3</td></tr>
+<tr><td>Idea generation</td><td><code>ideate</code></td><td class="yes">●</td><td></td><td></td><td></td><td>temp 0.7, one retry on bad format</td></tr>
+<tr><td>Post-turn reflection</td><td><code>reflect</code></td><td></td><td class="yes">●</td><td></td><td></td><td>files memories + ideas</td></tr>
+<tr><td>Lesson consolidation</td><td><code>consolidate_lessons</code></td><td></td><td class="yes">●</td><td></td><td></td><td>heartbeat only</td></tr>
+<tr><td>Project naming</td><td><code>suggest_name</code></td><td></td><td class="yes">●</td><td></td><td></td><td>when the name field is left empty</td></tr>
+<tr><td><code>view_image</code>, <code>browser_look</code>, Files "Look" bar, document pages</td><td>tools / files API</td><td class="no">(default)</td><td></td><td class="yes">●</td><td></td><td>vision falls back to the big model when no vision model is set</td></tr>
+</table></div>
+<p class="lead" style="margin-top:12px">All four are <em>slots</em>: changing a model in Settings swaps the client live. Agents and tools that captured <code>router.small</code> keep working, and retired clients stay open until shutdown so a streaming turn is never cut off. If small and big are the same model and server, one client is shared.</p>
+</section>
+<section id="modes"><h2><span class="n">13</span>All modes at a glance</h2><p class="lead">Every way the agent can be driven, and what differs between them.</p>
+<div class="tw"><table>
+<tr><th>Mode</th><th>Entry</th><th>Agent name</th><th>Steering / stop</th><th>Context</th><th>After it ends</th></tr>
+<tr><td><b>Web chat</b></td><td>WebSocket <code>send</code> → <code>Hub._turn</code></td><td><code>web</code></td><td>messages while running steer; Esc / <code>interrupt</code> stops</td><td>persistent session, compaction, resume from <code>sessions/&lt;id&gt;.json</code></td><td>save_session + background <code>reflect_agent</code>; daemon told a user turn ended</td></tr>
+<tr><td><b>CLI chat</b></td><td><code>cadence</code> / <code>cadence chat</code></td><td><code>main</code></td><td>Ctrl-C interrupts; <code>/new /resume /compact /memory /image</code></td><td>same agent, Rich renderer</td><td>session saved on <code>/new</code> and exit; no post-turn reflection (only web turns and finished tasks reflect)</td></tr>
+<tr><td><b>CLI one-shot task</b></td><td><code>cadence run "…" --verify "…"</code>, chat <code>/task</code></td><td><code>task-&lt;id&gt;</code></td><td>Ctrl-C interrupts the task agent</td><td>full task loop (act → verify → reflect)</td><td>result panel; reflection pass via <code>on_finish</code></td></tr>
+<tr><td><b>Telegram / WhatsApp</b></td><td><code>ChatBridge</code> per chat id</td><td><code>telegram:&lt;id&gt;</code></td><td>messages while busy steer; <code>/stop</code>, <code>/new</code></td><td>one persistent agent per chat, <code>run_to_completion</code></td><td>no post-turn reflection; reply chunked on paragraph boundaries; <code>/task /goal /goals /tasks /ideas /approve /status</code></td></tr>
+<tr><td><b>Background task</b></td><td>Daemon → <code>TaskRunner.run</code></td><td><code>task-&lt;id&gt;</code></td><td>UI: steer, stop, retry</td><td>fresh context per task, project scope, goal brief injected</td><td>verify → reflect → memory → journal → re-plan</td></tr>
+<tr><td><b>Goal planning</b></td><td>Daemon → <code>Planner.plan</code></td><td>(single model call)</td><td>Plan now, notes, pause</td><td>journal + task history + lessons + file tree</td><td>tasks queued or goal achieved / paused with a question</td></tr>
+<tr><td><b>Subagent</b></td><td><code>spawn_subagent</code></td><td><code>&lt;parent&gt;/sub</code></td><td>runs to completion, no steering; depth ≤ 2</td><td>fresh empty context</td><td>report (≤ 6000 chars) back to the parent</td></tr>
+<tr><td><b>Heartbeat</b></td><td>Daemon <code>_cycle</code> (≤ 6/day, idle only)</td><td>(model calls)</td><td>Pause daemon</td><td>file tree + facts + lessons + known titles</td><td>ideas in inbox, consolidated lessons, hook <code>heartbeat</code></td></tr>
+<tr><td><b>Brainstorm</b></td><td>Ideas view / <code>POST /api/ideas/generate</code></td><td>(single model call)</td><td></td><td>same as an idea cycle</td><td>ideas appear immediately</td></tr>
+</table></div>
+</section>
+<section id="hooks"><h2><span class="n">14</span>Lifecycle hooks</h2><p class="lead">Shell commands (JSON on stdin) from config, or Python callbacks from plugins. Exit 0 adds stdout as context, exit 2 blocks, anything else is logged.</p>
+<div class="tw"><table>
+<tr><th>Event</th><th>Fires</th><th>Payload</th><th>Can block / add context</th></tr>
+<tr><td><code>session_start</code></td><td>first turn of an agent</td><td>agent</td><td>no</td></tr>
+<tr><td><code>user_prompt</code></td><td>before the model sees a message</td><td>prompt</td><td>exit 2 refuses the turn; stdout is appended to the prompt</td></tr>
+<tr><td><code>pre_tool</code></td><td>before each tool call (glob on tool name)</td><td>tool, arguments</td><td>exit 2 refuses the call; the model sees the reason</td></tr>
+<tr><td><code>post_tool</code></td><td>after each tool call</td><td>tool, arguments, result</td><td>stdout appended to the result as <code>[hook]</code></td></tr>
+<tr><td><code>stop</code></td><td>agent finished a turn</td><td>text</td><td>no</td></tr>
+<tr><td><code>task_done</code></td><td>task reached done / failed / blocked</td><td>task_id, goal_id, title, status, result</td><td>no (<code>goal_done</code> is an alias)</td></tr>
+<tr><td><code>goal_planned</code></td><td>planner evaluated a goal</td><td>goal_id, progress, assessment, queued[]</td><td>no</td></tr>
+<tr><td><code>goal_achieved</code></td><td>planner judged every criterion met</td><td>goal_id, title, assessment</td><td>no</td></tr>
+<tr><td><code>heartbeat</code></td><td>idle daemon cycle finished</td><td>cycle, ideas, lessons</td><td>no</td></tr>
+<tr><td><code>reflection</code></td><td>reflection pass filed something</td><td>project, memories, ideas</td><td>no</td></tr>
+</table></div>
+</section>
+<section id="config"><h2><span class="n">15</span>Thresholds and state machines</h2><p class="lead">The numbers behind the diagrams. All are live-editable in Settings except where noted.</p>
+<div class="tw"><table>
+<tr><th>Setting</th><th>Default</th><th>Controls</th></tr>
+<tr><td><code>big.context_window</code></td><td>32768</td><td>the denominator for every context threshold</td></tr>
+<tr><td><code>compact_trigger</code> / <code>compact_target</code></td><td>0.70 / 0.40</td><td>when compaction starts and where it stops</td></tr>
+<tr><td><code>keep_recent_messages</code></td><td>8</td><td>protected tail that compaction never touches</td></tr>
+<tr><td><code>tool_output_limit</code></td><td>8000 chars</td><td>per tool result kept in context; stage 1 shrinks old ones to a quarter</td></tr>
+<tr><td><code>max_iterations</code></td><td>40</td><td>model calls per turn before "Stopped: reached the iteration limit"</td></tr>
+<tr><td><code>tool_timeout</code></td><td>120 s</td><td>per tool call</td></tr>
+<tr><td><code>max_reflections_per_goal</code></td><td>3</td><td>retries after the first attempt of a task</td></tr>
+<tr><td><code>max_parallel_goals</code></td><td>2</td><td>tasks the daemon runs at once</td></tr>
+<tr><td><code>goal_review_minutes</code> / <code>goal_daily_tasks</code></td><td>60 / 6</td><td>planner re-review cadence / tasks per goal per day</td></tr>
+<tr><td><code>reflection_cycles</code></td><td>6 per day</td><td>heartbeat interval = 24 h / 6 = 4 h, idle only</td></tr>
+<tr><td><code>reflect_after_turns</code></td><td>true</td><td>post-turn reflection pass</td></tr>
+<tr><td><code>auto_approve_ideas</code></td><td>false</td><td>daemon-made task ideas become tasks immediately</td></tr>
+<tr><td><code>memory.semantic_weight</code> / <code>min_similarity</code></td><td>0.75 / 0.55</td><td>vector vs keyword blend / cosine floor</td></tr>
+<tr><td><code>memory.backend</code></td><td>local</td><td><code>local</code> JSONL vectors, <code>qdrant</code>, or <code>keyword</code> only</td></tr>
+<tr><td>Status machines</td><td colspan="2">Task: <code>proposed → pending → active → done | failed | blocked</code> (retry → pending). Goal: <code>active ⇄ paused → achieved | archived</code>. Idea: <code>new → promoted | dismissed</code>.</td></tr>
+</table></div>
+</section>
+</main>
+<script>
+(function(){var b=document.getElementById('th'),r=document.documentElement;
+b.onclick=function(){var dark=(r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches);r.dataset.theme=dark?'light':'dark'}})();
+</script>
+</body></html>

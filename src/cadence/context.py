@@ -23,13 +23,13 @@ from .llm import LLM, LLMError, content_text, estimate_tokens, message_tokens, m
 log = logging.getLogger(__name__)
 
 SUMMARY_SYSTEM = (
-    "You compress coding-agent transcripts. Output a dense, factual summary in markdown with these "
-    "sections, omitting empty ones: **Goal**, **Decisions**, **Files touched** (path — what changed), "
-    "**Commands & results**, **Errors & fixes**, **Open items**. Keep exact file paths, function names, "
-    "error messages and numbers. No preamble, no speculation."
+    "You compress transcripts of a personal assistant at work. Output a dense, factual summary in markdown with these "
+    "sections, omitting empty ones: **Goal**, **What the user said** (requests, preferences, corrections), **Decisions**, "
+    "**Files & things touched** (path or item — what changed), **Actions & results**, **Errors & fixes**, **Open items**. "
+    "Keep exact names, paths, dates, amounts, error messages and numbers. No preamble, no speculation."
 )
 DISTILL_SYSTEM = (
-    "You condense tool output for a coding agent. Keep exact paths, line numbers, error messages, "
+    "You condense tool output for an assistant at work. Keep exact paths, line numbers, names, dates, error messages, "
     "identifiers and numeric results. Drop noise and repetition. Output only the condensed text."
 )
 

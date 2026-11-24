@@ -56,7 +56,47 @@ export type Project = {
   exists: boolean;
   default: boolean;
   archived: boolean;
+  kind: "" | "home" | "code" | "general";
+  is_home: boolean;
+  is_code: boolean;
   counts: { goals: number; tasks: number; ideas: number };
+};
+
+// ─────────────────────────────────────────────────── partnership layer
+export type Fact = {
+  id: string; text: string; section: string; confidence: "tentative" | "confirmed";
+  source: string; evidence: number; created: number; updated: number;
+};
+export type Question = { id: string; text: string; why: string; section: string; status: string; created: number };
+export type EnvNote = { id: string; text: string; section: string; source: string; created: number };
+export type Survey = {
+  at?: number; os?: string; arch?: string; cpus?: number; memory_gb?: number; disk_free_gb?: number; shell?: string;
+  timezone?: string; locale?: string; desktop?: string; programs?: string[]; user_dirs?: Record<string, number>;
+};
+export type Capability = {
+  id: string; area: string; attempts: number; successes: number; failures: number; streak: number; praise: number;
+  complaints: number; last: string; score: number; level: "new" | "struggling" | "capable" | "strong" | "expert";
+  history: { at: number; outcome: string; title: string }[]; updated: number;
+};
+export type CheckIn = { id: string; text: string; created: number; read: boolean; stats: Record<string, number> };
+export type Schedule = {
+  id: string; title: string; when: string; action: "reminder" | "task" | "checkin"; prompt: string; project: string;
+  next_run: number; last_run: number; runs: number; enabled: boolean; source: string; recurring: boolean; describe: string; next: string;
+};
+export type Approval = {
+  id: string; tool: string; arguments: Record<string, unknown>; risk: string; reason: string; agent: string; project: string;
+  session: string; task: string; status: "pending" | "approved" | "denied" | "expired"; summary: string; created: number;
+};
+export type TrustMode = "cautious" | "balanced" | "autonomous";
+export type TrustStatus = {
+  mode: TrustMode; earn_after: number; tools: Record<string, "auto" | "ask" | "deny">;
+  ledger: Record<string, { approved: number; denied: number; denied_streak: number }>; earned: string[];
+  modes: Record<TrustMode, string[]>;
+};
+export type Partner = {
+  profile: Fact[]; profile_sections: Record<string, string>; questions: Question[];
+  environment: { survey: Survey; notes: EnvNote[]; sections: Record<string, string> }; environment_sections: Record<string, string>;
+  capabilities: Capability[]; checkins: CheckIn[]; schedules: Schedule[]; approvals: Approval[]; trust: TrustStatus; home: string;
 };
 
 export type TaskStatus = "proposed" | "pending" | "active" | "done" | "failed" | "blocked";
@@ -177,6 +217,9 @@ export type Settings = {
   daemon: { reflection_cycles: number; auto_approve_ideas: boolean; max_parallel_goals: number; goal_daily_tasks: number; max_reflections_per_goal: number };
   providers: Provider[];
   browser: { enabled: boolean; headless: boolean; executable: string };
+  trust: { mode: TrustMode; earn_after: number; tools: Record<string, "auto" | "ask" | "deny"> };
+  checkin: { enabled: boolean; when: string };
+  partner: { home_dir: string; home_space: string; learn_environment: boolean };
   ui: Record<string, unknown>;
   locked: Record<string, string>;
   restart_required: string[];
@@ -267,9 +310,9 @@ export const api = {
   // projects
   projects: () => req<Project[]>("/api/projects"),
   suggestName: (path: string) => req<{ name: string; path: string }>("/api/projects/suggest-name", json("POST", { path })),
-  addProject: (p: { path: string; name?: string; description?: string; instructions?: string; create?: boolean; color?: string }) =>
+  addProject: (p: { path: string; name?: string; description?: string; instructions?: string; create?: boolean; color?: string; kind?: string }) =>
     req<Project>("/api/projects", json("POST", p)),
-  editProject: (id: string, p: Partial<Pick<Project, "name" | "path" | "description" | "instructions" | "color" | "archived">> & { create?: boolean }) =>
+  editProject: (id: string, p: Partial<Pick<Project, "name" | "path" | "description" | "instructions" | "color" | "archived" | "kind">> & { create?: boolean }) =>
     req<Project>(`/api/projects/${id}`, json("PATCH", p)),
   deleteProject: (id: string) => req<{ ok: boolean }>(`/api/projects/${id}`, { method: "DELETE" }),
 
@@ -376,6 +419,26 @@ export const api = {
     files.forEach((f) => fd.append("file", f, f.name));
     return req<FileEntry[]>(`/api/files/upload?${q({ project, dir })}`, { method: "POST", body: fd });
   },
+
+  // partnership: profile, environment, schedules, check-ins, growth, approvals
+  partner: () => req<Partner>("/api/partner"),
+  addFact: (text: string, section: string) => req<Fact>("/api/profile", json("POST", { text, section })),
+  editFact: (id: string, d: { text?: string; section?: string }) => req<Fact>(`/api/profile/${id}`, json("PATCH", d)),
+  forgetFact: (id: string) => req<{ ok: boolean }>(`/api/profile/${id}`, { method: "DELETE" }),
+  answerQuestion: (id: string, answer: string) => req<Fact>(`/api/questions/${id}/answer`, json("POST", { answer })),
+  dismissQuestion: (id: string) => req<{ ok: boolean }>(`/api/questions/${id}/dismiss`, { method: "POST" }),
+  addEnvNote: (text: string, section: string) => req<EnvNote>("/api/environment", json("POST", { text, section })),
+  forgetEnvNote: (id: string) => req<{ ok: boolean }>(`/api/environment/${id}`, { method: "DELETE" }),
+  resurvey: () => req<Survey>("/api/environment/survey", { method: "POST" }),
+  addSchedule: (d: { title: string; when: string; action: string; prompt?: string; project?: string }) => req<Schedule>("/api/schedules", json("POST", d)),
+  editSchedule: (id: string, d: Partial<Pick<Schedule, "title" | "when" | "prompt" | "enabled">>) => req<Schedule>(`/api/schedules/${id}`, json("PATCH", d)),
+  deleteSchedule: (id: string) => req<{ ok: boolean }>(`/api/schedules/${id}`, { method: "DELETE" }),
+  runSchedule: (id: string) => req<Schedule>(`/api/schedules/${id}/run`, { method: "POST" }),
+  checkinNow: () => req<CheckIn>("/api/checkins", { method: "POST" }),
+  readCheckin: (id: string) => req<{ ok: boolean }>(`/api/checkins/${id}/read`, { method: "POST" }),
+  approvals: () => req<Approval[]>("/api/approvals"),
+  decide: (id: string, approved: boolean, always = false) => req<Approval>(`/api/approvals/${id}`, json("POST", { approved, always })),
+  feedback: (d: { session?: string; task?: string; good: boolean; note?: string }) => req<{ ok: boolean; areas: string[] }>("/api/feedback", json("POST", d)),
 
   // canvas
   canvas: (project: string) => req<CanvasSummary[]>(`/api/canvas?${q({ project })}`),

@@ -15,7 +15,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from .llm import LLMError, ModelRouter
 from .memory import MemoryStore
@@ -26,8 +26,9 @@ from .tools import truncate
 GOAL_STATUSES = ("active", "paused", "achieved", "archived")
 
 PLAN_SYSTEM = (
-    "You are the planner of an autonomous coding agent pursuing a LONG-HORIZON goal over many work sessions. "
-    "Review the goal, its success criteria, the journal and the project files. Then decide the next step.\n"
+    "You are the planner of Cadence, a personal assistant pursuing a LONG-HORIZON goal with and for the user over many "
+    "work sessions. The goal may be anything: software, research, learning, paperwork, a trip, a habit. Review the goal, "
+    "its success criteria, the journal, what you know about the user and the project files. Then decide the next step.\n"
     'Reply with ONLY JSON: {"assessment":"2-4 sentences on where things stand","progress":0-100,'
     '"status":"working|achieved|needs_user","question":"only if needs_user: what you need from the user",'
     '"tasks":[{"title","description","acceptance":["..."],"verify_command":"shell command that exits 0 when done, or empty"}]}\n'
@@ -35,7 +36,8 @@ PLAN_SYSTEM = (
     "When status=working you MUST propose at least one task unless you may not propose any: the goal always needs a "
     "concrete, time-boxed NEXT task (estimate_min <= 60). priority 5 = do first, 1 = whenever. "
     "Do not repeat tasks that are already done or queued. status=achieved only if EVERY success criterion is "
-    "demonstrably met by the evidence. Never propose destructive or out-of-project work."
+    "demonstrably met by the evidence. Use needs_user when only the user can decide or provide something. Never propose "
+    "destructive or out-of-project work; outward-facing steps (sending, buying, publishing) need the user's approval."
 )
 
 
@@ -89,6 +91,7 @@ class GoalStore(JsonStore[Goal]):
 class Planner:
     def __init__(self, router: ModelRouter, goals: GoalStore, tasks: TaskStore, memory: MemoryStore, cfg: Any):
         self.router, self.goals, self.tasks, self.memory, self.cfg = router, goals, tasks, memory, cfg
+        self.about_user: Callable[[], str] = lambda: ""  # the user's profile (set by the runtime)
 
     def open_tasks(self, goal: Goal) -> list[Task]:
         return [t for t in self.tasks.list(goal=goal.id) if t.status in OPEN]
@@ -122,7 +125,7 @@ class Planner:
         user = (f"GOAL: {goal.title} (priority {goal.priority}/5)\nVISION: {goal.description or '(none)'}\nSUCCESS CRITERIA:\n"
                 + ("\n".join(f"- {c}" for c in goal.success) or "- (none given: infer sensible ones from the vision)")
                 + f"\n\nTASKS SO FAR:\n{chr(10).join(history) or '(none yet)'}\n\nJOURNAL:\n{journal}\n\n"
-                f"LESSONS LEARNED:\n{lessons}\n\nPROJECT FILES:\n{_tree_snapshot(workspace)}\n\n"
+                f"LESSONS LEARNED:\n{lessons}\n\nABOUT THE USER:\n{self.about_user() or '(little known yet)'}\n\nPROJECT FILES:\n{_tree_snapshot(workspace)}\n\n"
                 + (f"You may propose up to {n} task(s) now." if n else "You may not propose tasks today (budget used); assess only."))
         self.goals.update(goal, last_planned=time.time())
         try:

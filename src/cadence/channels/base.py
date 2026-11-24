@@ -77,8 +77,15 @@ class Bridge:
     async def handle(self, chat_id: str, text: str, reply: Reply, images: list[Path] | None = None) -> None:
         text = (text or "").strip()
         if text.startswith("/") and not images:
-            await reply(await self._command(chat_id, text))
-            return
+            answer = await self._command(chat_id, text)
+            if not answer.startswith("unknown command"):
+                await reply(answer)
+                return
+            expanded = await self.rt.expand_command(self._state(chat_id).agent.project, text)  # a marketplace plugin's slash command
+            if expanded is None:
+                await reply(answer)
+                return
+            text = expanded
         st = self._state(chat_id)
         if st.busy:
             st.agent.steer(text or "(see attached image)")
