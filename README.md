@@ -341,11 +341,39 @@ cli.py / ui.py · web/ (server, work, extensions, files) ──► runtime.py �
                                                               │            │
    projects.py ─► per-project scope: tools.py · sandbox.py · hooks.py · skills.py · canvas.py · browser.py
                                                               │            └─ context.py (compaction, small model)
-   mcp_host.py · plugins.py (global tools) ─────────────────┘
+   mcp_host.py · plugins.py · ccplugins.py (global tools) ──┘
 autonomy.py (daemon) ──► tasks.py (act → verify → reflect) ◄── goals.py (planner) · ideas.py (inbox)
-memory.py (hybrid vector search) · documents.py (any file → text) · vision.py · store.py · migrate.py
+       └─ heartbeat ──► ideas.py (whole-life / project) · dream.py (memory) · partner.py (growth ideas)
+memory.py (hybrid vector search) · reflect.py · documents.py (any file → text) · vision.py · store.py · migrate.py
 partner.py (prompt context, tools, check-ins) ─ profile.py · environment.py · schedule.py · growth.py · trust.py
 channels/ (Telegram, WhatsApp) ──► agents
+```
+
+### Workflows and the hooks they fire
+
+Hook events (`hooks.py`, native plugins' `@api.on`, Claude Code-style `hooks.json`) are shown in `[brackets]`.
+
+```
+Agent turn (chat, task step, channel message)
+  [session_start] first turn ─► [user_prompt] (adds context or blocks) ─► model call
+     ├─ tool call: [pre_tool] ─► trust gate (approval) ─► tool runs ─► [post_tool]
+     ├─ context at 70% ─► compaction (truncate → distil → summarise, small model)
+     └─ final reply ─► [stop] ─► reflection pass (small model) ─► memories, profile, env notes, ideas ─► [reflection]
+
+Task                                              Goal
+  pending ─► act (agent turn) ─► verify command     active ─► planner (big model) ─► [goal_planned]
+     ▲          ─► reflect: done | retry | blocked     ├─ queues 1-3 tasks ─► Task ─► results ─► re-plan
+     │      retry ◄──────────┘  (up to the limit)      ├─ needs_user ─► goal paused, question for you
+     │      model error ─► wait 1, 2, 4… min,          └─ achieved ─► [goal_achieved]
+     └───── blocked after 5 in a row
+  finished ─► credit/blame recalled memories ─► episode ─► [task_done]
+
+Daemon
+  every tick:  due schedules (reminder | task | check-in) ─► start pending tasks ─► plan goals
+  heartbeat (idle, 24h / reflection_cycles):
+     ideas (whole-life on Home ⇄ one project, alternating)
+       ─► dream: consolidate critiques ─► prune misleading ─► replay new episodes ─► skill ideas
+       ─► environment survey, growth ideas ─► [heartbeat]
 ```
 
 - **Self-improvement** (`memory.py`, `dream.py`): recall gives each memory kind its own slots (how-tos, facts,
@@ -372,8 +400,10 @@ channels/ (Telegram, WhatsApp) ──► agents
   tree. It assesses progress, queues tasks, asks the user (which pauses the goal) or declares the goal
   achieved. A per-goal daily budget (`goal_daily_tasks`) caps model spend.
 - **Daemon** (`autonomy.py`): fires due schedules, runs pending tasks in parallel, plans active goals one at a time, and on its
-  heartbeat (`24h / reflection_cycles`, when idle) fills the idea inbox and consolidates lessons. It skips
-  archived projects and re-queues tasks interrupted by a crash.
+  heartbeat (`24h / reflection_cycles`, when idle) fills the idea inbox (alternating whole-life and project
+  brainstorms) and dreams. It skips archived projects and re-queues tasks interrupted by a crash. A task whose
+  model keeps failing waits longer between runs (1, 2, 4… up to 30 minutes) and is marked blocked after 5
+  errors in a row.
 - **Projects and tools** (`projects.py`, `runtime.py`): tool registries are layered (agent → project → global)
   and child registries read their parent live, so MCP servers and plugins added at runtime reach agents
   that are already running.
