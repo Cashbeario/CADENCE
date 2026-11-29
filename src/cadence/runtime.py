@@ -34,6 +34,7 @@ from .llm import ModelRouter
 from .mcp_host import McpHost
 from .memory import MemoryStore, build_memory
 from .reflect import reflect, transcript
+from .dream import Dreamer
 from .migrate import migrate_project
 from .plugins import PluginManager
 from .ccplugins import AgentDef, Command, PluginSpec, PluginStore
@@ -221,6 +222,8 @@ class Runtime:
         self.daemon: Daemon | None = None
         self._idea_turn = 0
         self._reflect_lock = asyncio.Lock()
+        self.dreamer = Dreamer(self.router, self.memory, self.ideas, cfg.state_dir,
+                               consolidate=self.runner.consolidate_lessons, skill_names=lambda: set(self.skills.skills))
         self.restart_required: set[str] = set()
 
     def _ensure_home(self) -> Project:
@@ -475,6 +478,16 @@ class Runtime:
             await self.publish({"kind": "ideas", "project": self.home_project.id, "count": len(added)})
         return len(added)
 
+    async def dream(self) -> dict[str, Any]:
+        """One dream (see dream.py), serialised with reflection passes since both rewrite memory."""
+        async with self._reflect_lock:
+            report = await self.dreamer.dream()
+        if any(report.get(k) for k in ("insights", "merged", "rewritten", "retired", "pruned", "consolidated")):
+            await self.publish({"kind": "memory", "project": ""})
+        if report.get("skills"):
+            await self.publish({"kind": "ideas", "project": "", "count": report["skills"]})
+        return report
+
     async def reflect_agent(self, agent: Agent) -> None:
         """Reflection pass over an agent's latest turn: files memories and ideas (see reflect.py). Never raises."""
         if not self.cfg.reflect_after_turns:
@@ -500,7 +513,8 @@ class Runtime:
         self.daemon = Daemon(self.cfg, self.runner, self.tasks, notify, event_sink, planner=self.planner,
                              workspace_for=lambda pid: self.project(pid).root, ideate=self._ideate,
                              archived=lambda: {p.id for p in self.projects.all() if p.archived},
-                             schedules=lambda: self.fire_schedules(notify), extras=self.heartbeat_extras)
+                             schedules=lambda: self.fire_schedules(notify), extras=self.heartbeat_extras,
+                             dream=self.dream)
         return self.daemon
 
     async def close(self) -> None:

@@ -1,8 +1,8 @@
 import clsx from "clsx";
-import { Brain, Plus, Search } from "lucide-react";
+import { Brain, Moon, Plus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { act, ConfirmButton, Empty, KindChip, PageHeader, ago } from "../components/ui";
-import { api, type MemoryItem, type Status } from "../lib/api";
+import { act, ConfirmButton, Empty, KindChip, PageHeader, ago, toast } from "../components/ui";
+import { api, type Dream, type MemoryItem, type Status } from "../lib/api";
 import { useStore } from "../lib/store";
 
 const KINDS = ["", "semantic", "procedural", "episodic"] as const;
@@ -25,6 +25,25 @@ export function MemoryView() {
   const [adding, setAdding] = useState(false);
   const [newKind, setNewKind] = useState("semantic");
   const [newText, setNewText] = useState("");
+  const [dreams, setDreams] = useState<Dream[]>([]);
+  const [dreaming, setDreaming] = useState(false);
+
+  const loadDreams = async () => setDreams((await api.dreams()).journal);
+  useEffect(() => { void loadDreams(); }, [liveTick]);
+  const dreamNow = async () => {
+    setDreaming(true);
+    try {
+      const d = await act(() => api.dreamNow());
+      if (d) {
+        const changed = d.insights + d.merged + d.rewritten + d.retired + d.pruned + d.consolidated;
+        toast(changed || d.skills ? `Dreamt: ${d.insights} insights, ${d.merged} merged, ${d.rewritten} rewritten, ${d.retired + d.pruned} retired, ${d.skills} skill ideas` : "Dreamt: nothing new to reorganise");
+      }
+      void loadDreams();
+      void run();
+    } finally {
+      setDreaming(false);
+    }
+  };
 
   const run = async (query = q) => {
     setLoading(true);
@@ -47,8 +66,15 @@ export function MemoryView() {
     <div className="flex h-full flex-1 flex-col overflow-hidden">
       <PageHeader
         title="Memory"
-        subtitle={stats ? `${stats.total} memories · ${stats.semantic} semantic · ${stats.procedural} procedural · ${stats.episodic} episodic` : "Long-term memory the agent recalls by meaning"}
-        actions={<button className="btn-primary" onClick={() => setAdding((a) => !a)}><Plus size={15} /> Add memory</button>}
+        subtitle={stats ? `${stats.total} memories · ${stats.semantic} semantic · ${stats.procedural} procedural · ${stats.episodic} episodic`
+          + (stats.proven ? ` · ${stats.proven} proven` : "") + (stats.doubtful ? ` · ${stats.doubtful} doubtful` : "") : "Long-term memory the agent recalls by meaning"}
+        actions={<div className="flex gap-2">
+          <button className="btn-ghost" disabled={dreaming} onClick={() => void dreamNow()}
+            title="Replay recent experience: consolidate lessons, merge, correct and retire memories, and propose skills. Also runs by itself when idle.">
+            <Moon size={15} /> {dreaming ? "Dreaming…" : "Dream now"}
+          </button>
+          <button className="btn-primary" onClick={() => setAdding((a) => !a)}><Plus size={15} /> Add memory</button>
+        </div>}
       />
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-4xl space-y-4 px-6 py-5">
@@ -102,6 +128,21 @@ export function MemoryView() {
               ))}
             </div>
           </div>
+          {dreams.length > 0 && (
+            <details className="card p-3.5 text-[13px]">
+              <summary className="cursor-pointer text-muted">
+                <Moon size={13} className="mr-1.5 inline" />Last dream {ago(dreams[0].at)}: {dreams[0].insights} insights · {dreams[0].merged} merged · {dreams[0].rewritten} rewritten · {dreams[0].retired + dreams[0].pruned} retired · {dreams[0].skills} skill ideas
+              </summary>
+              <ul className="mt-2 space-y-1.5">
+                {dreams.slice(0, 8).map((d) => (
+                  <li key={d.at} className="text-xs text-faint">
+                    <span className="text-muted">{ago(d.at)}</span> — {d.consolidated} consolidated, {d.insights} insights, {d.merged} merged, {d.rewritten} rewritten, {d.retired + d.pruned} retired
+                    {d.summaries.map((s, i) => <div key={i} className="ml-3 text-ink/80">• {s.text}</div>)}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           {fallback && <div className="rounded-lg bg-warn/10 px-3 py-2 text-[13px] text-warn">Semantic search unavailable ({fallback}) — showing keyword matches.</div>}
           <div className="text-xs text-faint">{q ? (loading ? "Searching…" : `${items.length} relevant`) : "Most recent"}</div>
 
@@ -118,6 +159,10 @@ export function MemoryView() {
                     <p className="whitespace-pre-wrap text-[13.5px] leading-relaxed">{m.text}</p>
                     <div className="mt-1 flex flex-wrap gap-2 text-[11px] text-faint">
                       <span>{ago(m.created)}</span>
+                      {m.hits > 0 && <span title="times recalled into the agent's context">recalled {m.hits}×</span>}
+                      {(m.helped || m.hurt) ? <span title="work it was recalled into: succeeded / failed"
+                        className={clsx((m.helped ?? 0) - (m.hurt ?? 0) >= 2 && "text-ok", (m.helped ?? 0) - (m.hurt ?? 0) <= -1 && "text-warn")}>
+                        +{m.helped ?? 0} / −{m.hurt ?? 0}</span> : null}
                       <span>{m.project ? projects.find((p) => p.id === m.project)?.name ?? "other project" : "shared"}</span>
                       {m.tags.map((t) => <span key={t}>#{t}</span>)}
                     </div>

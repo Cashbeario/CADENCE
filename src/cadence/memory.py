@@ -61,6 +61,16 @@ class MemoryItem:
     created: float = field(default_factory=time.time)
     hits: int = 0
     project: str = ""  # project id it was learned in; "" = shared by every project (also every memory from before scoping)
+    last_used: float = 0.0  # when it was last recalled into an agent's context
+    helped: int = 0  # recalled into work that then succeeded
+    hurt: int = 0    # recalled into work that then failed
+
+    @property
+    def usefulness(self) -> int:
+        return self.helped - self.hurt
+
+
+_FIELDS = {f for f in MemoryItem.__dataclass_fields__}  # type: ignore[attr-defined]
 
 
 class VectorError(RuntimeError):
@@ -233,6 +243,7 @@ class MemoryStore:
         self._lock = threading.Lock()
         self._items: list[MemoryItem] = []
         self._indexed: set[str] | None = None
+        self._dirty = False  # usage counters changed since the last save
         self._load()
 
     def _load(self) -> None:
@@ -242,8 +253,9 @@ class MemoryStore:
             if not line.strip():
                 continue
             try:
-                self._items.append(MemoryItem(**json.loads(line)))
-            except (json.JSONDecodeError, TypeError):
+                row = json.loads(line)
+                self._items.append(MemoryItem(**{k: v for k, v in row.items() if k in _FIELDS}))
+            except (json.JSONDecodeError, TypeError, AttributeError):
                 continue  # tolerate partial/corrupt lines
 
     @staticmethod
@@ -288,18 +300,74 @@ class MemoryStore:
         if removed:
             with self._lock:
                 self._items = keep
-                atomic_write(self.path, "".join(json.dumps(asdict(i), ensure_ascii=False) + "\n" for i in keep))
+                self._rewrite()
         return removed
 
-    def delete(self, mid: str) -> bool:
-        """Forget one memory. Its vector stays in the index but is ignored (ranking skips unknown ids)."""
+    def _rewrite(self) -> None:
+        atomic_write(self.path, "".join(json.dumps(asdict(i), ensure_ascii=False) + "\n" for i in self._items))
+        self._dirty = False
+
+    def save(self) -> None:
+        """Persist usage counters (hits, last_used, helped, hurt) if they changed."""
+        if self._dirty:
+            with self._lock:
+                self._rewrite()
+
+    def get(self, mid: str) -> MemoryItem | None:
+        return next((i for i in self._items if i.id == mid), None)
+
+    def all(self, kind: str | None = None, project: str | None = None) -> list[MemoryItem]:
+        return [i for i in self._items if (not kind or i.kind == kind) and self._visible(i, project)]
+
+    def delete(self, mid: str, reason: str = "") -> bool:
+        """Forget one memory. Its vector stays in the index but is ignored (ranking skips unknown ids). The memory is
+        kept in `<name>.retired.jsonl` with the reason, so a bad consolidation can be undone by hand."""
         with self._lock:
-            keep = [i for i in self._items if i.id != mid]
-            if len(keep) == len(self._items):
+            gone = [i for i in self._items if i.id == mid]
+            if not gone:
                 return False
-            self._items = keep
-            atomic_write(self.path, "".join(json.dumps(asdict(i), ensure_ascii=False) + "\n" for i in keep))
+            self._items = [i for i in self._items if i.id != mid]
+            self._rewrite()
+            with self.path.with_suffix(".retired.jsonl").open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps({**asdict(gone[0]), "retired": time.time(), "reason": reason}, ensure_ascii=False) + "\n")
         return True
+
+    def update(self, mid: str, text: str) -> MemoryItem | None:
+        """Rewrite a memory's text in place (keeps its id, history and counters; it is re-embedded on next search)."""
+        item = self.get(mid)
+        text = text.strip()
+        if item is None or not text:
+            return None
+        with self._lock:
+            item.text = text
+            self._rewrite()
+        if self._indexed is not None:
+            self._indexed.discard(mid)
+        return item
+
+    def reinforce(self, ids: set[str] | list[str], success: bool) -> int:
+        """Credit (or blame) memories that were in context when a piece of work succeeded (or failed). This is the
+        feedback signal the dream cycle uses to keep proven lessons and retire misleading ones."""
+        n = 0
+        for item in self._items:
+            if item.id in ids and item.kind != "episodic":
+                if success:
+                    item.helped += 1
+                else:
+                    item.hurt += 1
+                n += 1
+        if n:
+            self._dirty = True
+            self.save()
+        return n
+
+    def touch(self, items: list[MemoryItem]) -> None:
+        now = time.time()
+        for h in items:
+            h.hits += 1
+            h.last_used = now
+        if items:
+            self._dirty = True
 
     # ------------------------------------------------------------- retrieval
     def _keyword_scores(self, query: str, kind: str | None, project: str | None = None) -> dict[str, float]:
@@ -320,24 +388,46 @@ class MemoryStore:
     def _recency(item: MemoryItem, now: float) -> float:
         return math.exp(-(now - item.created) / (60 * 60 * 24 * 30))
 
-    def _rank(self, scores: dict[str, float], k: int) -> list[MemoryItem]:
+    @staticmethod
+    def _track_record(item: MemoryItem) -> float:
+        """Proven memories rank a little higher, misleading ones a little lower (bounded so relevance still wins)."""
+        return 0.1 * math.tanh(item.usefulness / 3)
+
+    def _rank(self, scores: dict[str, float], k: int, touch: bool = True) -> list[MemoryItem]:
         by_id = {i.id: i for i in self._items}
         now = time.time()
-        ranked = sorted(((s + 0.15 * self._recency(by_id[mid], now), by_id[mid]) for mid, s in scores.items() if mid in by_id),
-                        key=lambda p: p[0], reverse=True)
+        ranked = sorted(((s + 0.15 * self._recency(by_id[mid], now) + self._track_record(by_id[mid]), by_id[mid])
+                         for mid, s in scores.items() if mid in by_id), key=lambda p: p[0], reverse=True)
         hits = [i for _, i in ranked[:k]]
-        for h in hits:
-            h.hits += 1
+        if touch:
+            self.touch(hits)
         return hits
 
-    def search(self, query: str, k: int = 5, kind: str | None = None, project: str | None = None) -> list[MemoryItem]:
+    def search(self, query: str, k: int = 5, kind: str | None = None, project: str | None = None,
+               touch: bool = True) -> list[MemoryItem]:
         """Keyword-only retrieval (synchronous; no model calls)."""
-        return self._rank(self._keyword_scores(query, kind, project), k)
+        return self._rank(self._keyword_scores(query, kind, project), k, touch)
 
-    async def asearch(self, query: str, k: int = 5, kind: str | None = None, project: str | None = None) -> list[MemoryItem]:
+    async def arecall(self, query: str, project: str | None = None,
+                      quotas: dict[str, int] | None = None) -> list[MemoryItem]:
+        """Balanced recall for an agent's context: the best matches of *each* kind (how-tos, facts, past episodes), so
+        one kind never crowds out the others. Slots a kind can't fill go to the best remaining matches."""
+        quotas = quotas or {"procedural": 3, "semantic": 3, "episodic": 2}
+        total = sum(quotas.values())
+        pool = await self.asearch(query, k=total * 4, project=project, touch=False)
+        picked: list[MemoryItem] = []
+        for kind, n in quotas.items():
+            picked += [m for m in pool if m.kind == kind][:n]
+        picked += [m for m in pool if m not in picked][: total - len(picked)]
+        picked.sort(key=pool.index)
+        self.touch(picked)
+        return picked
+
+    async def asearch(self, query: str, k: int = 5, kind: str | None = None, project: str | None = None,
+                      touch: bool = True) -> list[MemoryItem]:
         """Hybrid vector + keyword retrieval; falls back to `search` if the embedder/index is down."""
         if not self.semantic or not query.strip():
-            return self.search(query, k, kind, project)
+            return self.search(query, k, kind, project, touch)
         try:
             await self.sync_index()
             [qvec] = await self.semantic.embedder.embed([self.semantic.query_prefix + query])
@@ -345,7 +435,7 @@ class MemoryStore:
         except Exception as exc:  # noqa: BLE001 — retrieval must never break the agent
             self.last_error = f"{exc.__class__.__name__}: {exc}"
             log.warning("semantic memory unavailable, using keywords: %s", self.last_error)
-            return self.search(query, k, kind, project)
+            return self.search(query, k, kind, project, touch)
         self.last_error = ""
         kw = self._keyword_scores(query, kind, project)
         visible = {i.id for i in self._items if self._visible(i, project)}
@@ -357,7 +447,7 @@ class MemoryStore:
                 scores[mid] = w * (sim - floor) / (1.0 - floor)
         for mid, s in kw.items():
             scores[mid] = scores.get(mid, 0.0) + (1 - w) * (s / top_kw)
-        return self._rank(scores, k)
+        return self._rank(scores, k, touch)
 
     async def sync_index(self) -> int:
         """Embed and index every item the vector index does not have yet. Returns how many were added."""
@@ -379,9 +469,12 @@ class MemoryStore:
 
     def stats(self) -> dict[str, Any]:
         counts = {kind: sum(1 for i in self._items if i.kind == kind) for kind in KINDS}
-        return {"total": len(self._items), **counts, "indexed": len(self._indexed) if self._indexed is not None else None}
+        return {"total": len(self._items), **counts, "indexed": len(self._indexed) if self._indexed is not None else None,
+                "proven": sum(1 for i in self._items if i.usefulness >= 2),
+                "doubtful": sum(1 for i in self._items if i.usefulness <= -2)}
 
     async def aclose(self) -> None:
+        self.save()
         if self.semantic:
             await self.semantic.embedder.aclose()
             await self.semantic.index.aclose()

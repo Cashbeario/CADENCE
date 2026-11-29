@@ -7,7 +7,8 @@
 * Schedules: on every tick (≈30 s) due reminders, scheduled tasks and check-ins fire, even while paused
   (pausing stops background work, not the user's own reminders; scheduled tasks still wait in the queue).
 * Heartbeat: every `24h / reflection_cycles`, when idle, it runs an idea cycle (fills the idea inbox),
-  an improvement cycle (consolidates lessons) and the growth extras (environment survey, growth ideas).
+  a dream (consolidates lessons, then replays recent experience to merge, rewrite and retire memories and propose
+  skills; see dream.py) and the growth extras (environment survey, growth ideas).
 """
 
 from __future__ import annotations
@@ -34,7 +35,8 @@ class Daemon:
                  event_sink: Callable[[str, Event], Awaitable[None]] | None = None, *,
                  planner: Planner | None = None, workspace_for: Callable[[str], Any] | None = None,
                  ideate: Callable[[], Awaitable[int]] | None = None, archived: Callable[[], set[str]] | None = None,
-                 schedules: Callable[[], Awaitable[int]] | None = None, extras: Callable[[], Awaitable[int]] | None = None):
+                 schedules: Callable[[], Awaitable[int]] | None = None, extras: Callable[[], Awaitable[int]] | None = None,
+                 dream: Callable[[], Awaitable[dict[str, Any]]] | None = None):
         self.cfg, self.runner, self.store = cfg, runner, store
         self.notify = notify
         self.event_sink = event_sink
@@ -44,6 +46,7 @@ class Daemon:
         self.archived = archived or set  # project ids the daemon must leave alone
         self.schedules = schedules
         self.extras = extras
+        self.dream = dream
         self.paused = False
         self.user_turns = 0              # chat turns in flight: a live user directive outranks background work
         self._force: set[str] = set()    # goals the user asked to plan right now
@@ -224,14 +227,26 @@ class Daemon:
         self.cycles_today += 1
         self._save_state()
         added = await self.ideate() if self.ideate else 0
-        learned = await self.runner.consolidate_lessons()
+        dreamt: dict[str, Any] = {}
+        if self.dream:
+            try:
+                dreamt = await self.dream()
+            except Exception:  # noqa: BLE001 — a bad dream must not stop the daemon
+                log.exception("dream failed")
+            learned = int(dreamt.get("consolidated", 0)) + int(dreamt.get("insights", 0))
+        else:
+            learned = await self.runner.consolidate_lessons()
         if self.extras:
             try:
                 added += await self.extras()
             except Exception:  # noqa: BLE001
                 log.exception("heartbeat extras failed")
-        await self.runner.hooks.emit("heartbeat", {"cycle": self.cycles_today, "ideas": added, "lessons": learned})
-        await self._say("cycle", f"cycle {self.cycles_today}/{self.cfg.reflection_cycles}: {added} idea(s), {learned} lesson(s) consolidated")
+        added += int(dreamt.get("skills", 0))
+        await self.runner.hooks.emit("heartbeat", {"cycle": self.cycles_today, "ideas": added, "lessons": learned,
+                                                   "dream": {k: v for k, v in dreamt.items() if k != "summaries"}})
+        tidy = sum(int(dreamt.get(k, 0)) for k in ("merged", "rewritten", "retired", "pruned"))
+        await self._say("cycle", f"cycle {self.cycles_today}/{self.cfg.reflection_cycles}: {added} idea(s), {learned} lesson(s) learned"
+                        + (f", {tidy} memories reorganised" if tidy else ""))
         if added and self.cfg.auto_approve_ideas:
             self._wake.set()
 

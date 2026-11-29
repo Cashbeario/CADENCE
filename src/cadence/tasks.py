@@ -143,7 +143,7 @@ class TaskRunner:
                 reflection = await self._reflect(task, final, verify)
                 task.reflections.append({"attempt": attempt, "verify": verify, **reflection})
                 for lesson in reflection.get("lessons", []):
-                    self.memory.add("procedural", str(lesson), ["lesson", "auto"], task.project)
+                    self.memory.add("procedural", str(lesson), ["lesson", "auto", *reflection.get("areas", [])], task.project)
                 verdict = reflection["verdict"]
                 if verdict == "done":
                     self.store.update(task, status="done", result=final)
@@ -158,6 +158,8 @@ class TaskRunner:
                 prompt = (f"Reflection on attempt {attempt}: {reflection.get('critique', '')}\n"
                           f"Verification: {verify or 'n/a'}\nNext steps:\n{steps}\nContinue working on the task until the acceptance criteria are met.")
             self.store.update(task, finished=time.time())
+            if task.status in ("done", "failed"):  # blocked says nothing about whether the memories were any good
+                self.memory.reinforce(agent.recalled_ids, success=task.status == "done")
             self.memory.add("episodic", f"Task '{task.title}' → {task.status} after {task.attempts} attempt(s). {truncate(task.result, 300)}", ["task"], task.project)
             self.store.update(task)
             if self.on_finish:

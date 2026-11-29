@@ -7,6 +7,7 @@ import asyncio
 import logging
 import signal
 import sys
+import time
 from pathlib import Path
 
 from rich.markdown import Markdown
@@ -547,9 +548,24 @@ async def cmd_memory(rt: Runtime, args: argparse.Namespace) -> int:
             console.print(f"[red]indexing failed: {exc}[/red]")
             return 1
         console.print(f"[green]indexed {n} new item(s)[/green] · {len(rt.memory)} total · backend {rt.cfg.memory.backend}")
+    elif args.action == "dream":
+        console.print("[dim]dreaming: consolidating lessons, replaying recent experience…[/dim]")
+        r = await rt.dream()
+        console.print(f"[green]dreamt[/green] · {r['consolidated']} consolidated · {r['insights']} insights · {r['merged']} merged · "
+                      f"{r['rewritten']} rewritten · {r['retired'] + r['pruned']} retired · {r['skills']} skill idea(s)")
+        for s in r["summaries"]:
+            console.print(f"  • {s['text']}")
+    elif args.action == "dreams":
+        for d in rt.dreamer.journal(args.k):
+            when = time.strftime("%Y-%m-%d %H:%M", time.localtime(d["at"]))
+            console.print(f"[bold]{when}[/bold] {d['insights']} insights · {d['merged']} merged · {d['rewritten']} rewritten · "
+                          f"{d['retired'] + d['pruned']} retired · {d['skills']} skill idea(s)")
+            for s in d.get("summaries") or []:
+                console.print(f"  • {s['text']}")
     else:
         st = rt.memory.stats()
-        console.print(f"{st['total']} memories · episodic {st['episodic']} · semantic {st['semantic']} · procedural {st['procedural']}")
+        console.print(f"{st['total']} memories · episodic {st['episodic']} · semantic {st['semantic']} · procedural {st['procedural']}"
+                      f" · {st['proven']} proven · {st['doubtful']} doubtful")
         console.print(f"[dim]backend {rt.cfg.memory.backend} · embedder {rt.cfg.memory.embed_model}[/dim]")
     return 0
 
@@ -766,7 +782,7 @@ def build_parser() -> argparse.ArgumentParser:
     w.add_argument("--no-channels", action="store_true", help="do not start Telegram/WhatsApp channels")
     w.add_argument("--open", action="store_true", help="open the browser")
     m = sub.add_parser("memory", help="inspect, search or reindex long-term memory")
-    m.add_argument("action", choices=["stats", "search", "add", "reindex"], nargs="?", default="stats")
+    m.add_argument("action", choices=["stats", "search", "add", "reindex", "dream", "dreams"], nargs="?", default="stats")
     m.add_argument("text", nargs="?", default="")
     m.add_argument("-k", type=int, default=8)
     m.add_argument("--kind", choices=["episodic", "semantic", "procedural"], default="semantic")

@@ -498,7 +498,7 @@ def build_app(rt: Runtime, *, allowed_hosts: set[str] | None = None, token: str 
     async def memory(req: web.Request) -> web.Response:
         q, kind = req.query.get("q", "").strip(), req.query.get("kind") or None
         scope = rt.project(req.query["project"]).id if req.query.get("project") else None  # absent = every project's memories
-        hits = await rt.memory.asearch(q, k=int(req.query.get("k", 30)), kind=kind, project=scope) if q \
+        hits = await rt.memory.asearch(q, k=int(req.query.get("k", 30)), kind=kind, project=scope, touch=False) if q \
             else rt.memory.recent(60, kind, scope)[::-1]
         return web.json_response({"items": [asdict(h) for h in hits], "fallback": rt.memory.last_error if q else "",
                                   "stats": rt.memory.stats()})
@@ -512,6 +512,14 @@ def build_app(rt: Runtime, *, allowed_hosts: set[str] | None = None, token: str 
         except ValueError as exc:
             raise web.HTTPBadRequest(text=str(exc))
         return web.json_response(asdict(item))
+
+    @r.get("/api/dreams")
+    async def dreams(_req: web.Request) -> web.Response:
+        return web.json_response({"last": rt.dreamer.last_dream, "journal": rt.dreamer.journal(30)})
+
+    @r.post("/api/dreams")
+    async def dream_now(_req: web.Request) -> web.Response:
+        return web.json_response(await rt.dream())
 
     @r.delete("/api/memory/{mid}")
     async def delete_memory(req: web.Request) -> web.Response:

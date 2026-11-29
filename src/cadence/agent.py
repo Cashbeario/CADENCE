@@ -126,6 +126,7 @@ class Agent:
         self.ctx = ContextManager(cfg, router.small)
         self.registry = base_registry.fork()
         self._recalled = ""
+        self.recalled_ids: set[str] = set()  # every memory put in front of the model this session (for outcome feedback)
         self._steer: asyncio.Queue[str] = asyncio.Queue()
         self._cancel = asyncio.Event()
         self._last_signature: tuple[str, str] | None = None
@@ -216,8 +217,11 @@ class Agent:
         return fit_by_weight(parts, int(self.cfg.big.context_window * SYSTEM_SHARE * 3.5))
 
     async def _recall(self, query: str) -> None:
-        hits = await self.memory.asearch(query, k=5, project=self.project)
-        self._recalled = "\n".join(f"- ({h.kind}) {h.text}" for h in hits)
+        hits = await self.memory.arecall(query, project=self.project)
+        self.recalled_ids.update(h.id for h in hits)
+        label = {"procedural": "how-to", "semantic": "fact", "episodic": "past"}
+        self._recalled = "\n".join(f"- ({label.get(h.kind, h.kind)}{', proven' if h.usefulness >= 2 else ''}) {h.text}"
+                                    for h in hits)
 
     # ------------------------------------------------------------------- loop
     async def run(self, user_message: str, images: list[Path] | None = None) -> AsyncIterator[Event]:
@@ -429,6 +433,7 @@ class Agent:
 
         async def memory_search(args: dict[str, Any]) -> str:
             hits = await self.memory.asearch(str(args.get("query", "")), k=int(args.get("k", 5) or 5), kind=args.get("kind"), project=self.project)
+            self.recalled_ids.update(h.id for h in hits)
             return "\n".join(f"[{h.kind}] {h.text}" for h in hits) or "(nothing found)"
 
         async def scratchpad_set(args: dict[str, Any]) -> str:

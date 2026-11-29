@@ -31,8 +31,9 @@ cadence web --open                      # web app + daemon at http://127.0.0.1:8
 There is no linter or formatter configured.
 
 Local environment: use `.venv/bin/python -m pytest` (Python 3.14, with the `[dev]` extras installed). The
-`./pytest` wrapper points at `.venv311`, which has no interpreter. After changing `web/src`, run
+`./pytest` wrapper points at `.venv311`, which doesn't exist, so it fails. After changing `web/src`, run
 `cd web && npx tsc -b && npm run build`; the server serves the built files from `src/cadence/web/static/`.
+That build output is tracked in git, so commit it with the `web/src` change.
 
 ## Testing conventions
 
@@ -63,6 +64,12 @@ several files to piece together:
 - **Autonomy pipeline.** `ideas.py` (inbox) → promoted to `tasks.py` (act → verify → reflect, where the verify
   command's exit code outranks the model) or to `goals.py` (the planner queues 1–3 tasks at a time and re-plans).
   `autonomy.py` (`Daemon`) runs them. `reflect.py` distils lessons into `memory.py`.
+- **Self-improvement loop.** `Agent._recall` uses `MemoryStore.arecall` (a quota per memory kind) and records
+  `agent.recalled_ids`. When a task finishes, `TaskRunner` credits those ids (`memory.reinforce`: `helped`/`hurt`,
+  never for episodic memories), and the track record nudges ranking. On the daemon heartbeat, `dream.py`
+  (`Runtime.dream`, under the same lock as reflection) consolidates critiques, prunes memories that keep
+  misleading, replays new episodes to merge, rewrite or retire memories, and files "Capture a skill" ideas.
+  Retired memories go to `memory.retired.jsonl`, and the dream journal is `state/dreams.jsonl`.
 - **Two plugin systems, kept separate:**
   - `plugins.py`: native Python plugins with `register(api)`, `@api.tool`, `@api.on(event, matcher)`, hot-reloaded.
     Examples are in `examples/plugins/`.
@@ -75,7 +82,14 @@ several files to piece together:
   blocks with stderr as the reason.
 - **Config layering** (`config.py`): defaults < `~/.cadence/config.yaml` < `<project>/.cadence/config.yaml` <
   `~/.cadence/settings.json` (written by the web UI) < env vars (`CADENCE_*`, `LMSTUDIO_URL`).
-- **Web server** (`web/server.py` on aiohttp; `work.py`, `extensions.py` and `files.py` hold the route groups).
+- **Compaction** (`context.py`): at 70% of the context window the small model truncates, distils, then folds
+  old turns into a rolling summary. Tool call/result pairs are never split, and a deterministic summary takes
+  over when the small model is down. Keep that pairing invariant when you touch message history.
+- **Memory** (`memory.py`): JSONL is the source of truth. Vectors (local sidecar or Qdrant) are a lazily built
+  index, and retrieval falls back to keywords when the embedder is down.
+- **Channels** (`channels/`: Telegram, WhatsApp) give each chat a persistent agent session through the runtime.
+- **Web server** (`web/server.py` on aiohttp; `work.py`, `extensions.py`, `files.py` and `partner.py` each
+  expose a `routes(r, rt, hub)` group that `server.py` registers).
   It binds to loopback and checks the `Host` and `Origin` headers. Project files are served with
   `CSP: sandbox`. Keep these checks when adding routes.
 - **Partnership layer.** `partner.py` connects `profile.py` (facts about the user, plus questions), `environment.py`

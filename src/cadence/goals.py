@@ -121,7 +121,12 @@ class Planner:
         for t in self.tasks.list(goal=goal.id)[-12:]:
             history.append(f"- [{t.status}] {t.title}" + (f" → {truncate(t.result, 240)}" if t.result else ""))
         journal = "\n".join(f"- ({e['kind']}) {truncate(e['text'], 300)}" for e in goal.journal[-12:]) or "(empty)"
-        lessons = "\n".join(f"- {m.text}" for m in self.memory.recent(6, "procedural", goal.project)) or "(none)"
+        about = f"{goal.title}\n{goal.description}\n{goal.assessment}"
+        relevant = await self.memory.asearch(about, k=6, kind="procedural", project=goal.project)
+        known = await self.memory.asearch(about, k=4, kind="semantic", project=goal.project)
+        lessons = "\n".join(f"- {m.text}" for m in relevant + [m for m in self.memory.recent(3, "procedural", goal.project)
+                                                               if m not in relevant]) or "(none)"
+        lessons += "\n\nKNOWN FACTS:\n" + ("\n".join(f"- {m.text}" for m in known) or "(none)")
         user = (f"GOAL: {goal.title} (priority {goal.priority}/5)\nVISION: {goal.description or '(none)'}\nSUCCESS CRITERIA:\n"
                 + ("\n".join(f"- {c}" for c in goal.success) or "- (none given: infer sensible ones from the vision)")
                 + f"\n\nTASKS SO FAR:\n{chr(10).join(history) or '(none yet)'}\n\nJOURNAL:\n{journal}\n\n"

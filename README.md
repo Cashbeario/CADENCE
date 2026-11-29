@@ -336,6 +336,13 @@ partner.py (prompt context, tools, check-ins) ─ profile.py · environment.py �
 channels/ (Telegram, WhatsApp) ──► agents
 ```
 
+- **Self-improvement** (`memory.py`, `dream.py`): recall gives each memory kind its own slots (how-tos, facts,
+  past episodes). The memories an agent saw are credited when its task succeeds and blamed when it fails, and
+  that track record nudges future ranking. When the daemon is idle on its heartbeat, it *dreams*: it
+  consolidates task critiques, retires memories with a misleading record, and replays new episodes with the
+  small model to add insights and to merge, correct or retire what it already knew. It also proposes skills
+  from lessons that keep helping (as ideas). Retired memories are kept in `memory.retired.jsonl`. Run
+  `cadence memory dream` to dream now, and `cadence memory dreams` to see the journal (also under Memory → Dream now).
 - **Agent loop** (`agent.py`): streaming tool use, steering, interrupts that keep context valid, subagents,
   a per-turn step limit. The runtime gives every agent `context` (the partner sections of its prompt) and a
   `gate` (the trust check before each tool call, after `pre_tool` hooks).

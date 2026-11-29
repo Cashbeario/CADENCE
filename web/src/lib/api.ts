@@ -171,7 +171,8 @@ export type Idea = {
   updated: number;
 };
 
-export type MemoryItem = { id: string; kind: "episodic" | "semantic" | "procedural"; text: string; tags: string[]; created: number; hits: number; project: string };
+export type MemoryItem = { id: string; kind: "episodic" | "semantic" | "procedural"; text: string; tags: string[]; created: number; hits: number; project: string; last_used?: number; helped?: number; hurt?: number };
+export type Dream = { at: number; since: number; consolidated: number; pruned: number; insights: number; merged: number; rewritten: number; retired: number; skills: number; summaries: { project: string; text: string }[] };
 
 export type Notice = { level: string; message: string; at: number };
 
@@ -180,7 +181,7 @@ export type Status = {
   workspace: string;
   models: Record<"big" | "small", { name: string; url: string; ok: boolean; error?: string }>;
   vision: string;
-  memory: { total: number; episodic: number; semantic: number; procedural: number; indexed: number | null; backend: string; embedder: string; error: string };
+  memory: { total: number; episodic: number; semantic: number; procedural: number; indexed: number | null; proven?: number; doubtful?: number; backend: string; embedder: string; error: string };
   sandbox: { mode: string; network: boolean; problem: string };
   plugins: { name: string; origin: string; tools: string[] }[];
   plugin_errors: string[];
@@ -348,6 +349,8 @@ export const api = {
     req<{ items: MemoryItem[]; fallback: string; stats: Status["memory"] }>(`/api/memory?${q({ q: query, kind: kind || undefined, project: project || undefined })}`),
   addMemory: (kind: string, text: string, project = "") => req<MemoryItem>("/api/memory", json("POST", { kind, text, project })),
   deleteMemory: (id: string) => req<{ ok: boolean }>(`/api/memory/${id}`, { method: "DELETE" }),
+  dreams: () => req<{ last: number; journal: Dream[] }>("/api/dreams"),
+  dreamNow: () => req<Dream>("/api/dreams", { method: "POST" }),
 
   // settings & models
   settings: () => req<Settings>("/api/settings"),
