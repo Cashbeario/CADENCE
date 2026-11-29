@@ -218,6 +218,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Bootstrap: the server-side UI settings win over this browser's cache, so every browser agrees.
   useEffect(() => {
     Promise.all([api.settings().catch(() => null), refreshProjects()]).then(([settings, projects]) => {
+      // `cadence web` opens the browser on the folder it was launched from (?project=<id>); that choice wins and is saved.
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = params.get("project");
+      if (fromUrl) {
+        params.delete("project");
+        const rest = params.toString();
+        window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash);
+      }
+      if (fromUrl && projects.some((p) => p.id === fromUrl)) {
+        if (fromUrl !== projectRef.current) dispatch({ t: "project", id: fromUrl });
+        api.patchSettings({ ui: { project: fromUrl } }).catch(() => undefined);
+        return;
+      }
       const saved = settings?.ui?.project as string | undefined;
       if (saved && projects.some((p) => p.id === saved) && saved !== projectRef.current) dispatch({ t: "project", id: saved });
     }).catch(() => undefined);

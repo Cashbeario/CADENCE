@@ -510,7 +510,8 @@ async def cmd_web(rt: Runtime, args: argparse.Namespace) -> int:
 
     def ready(url: str, token: str | None) -> None:
         banner(rt.cfg.big.name, rt.cfg.small.name, str(rt.cfg.workspace))
-        console.print(Panel(Text(url, style=f"bold {ACCENT}"), title="web UI", border_style=ACCENT, expand=False))
+        url = _with_project(url, rt.default_project.id)
+        console.print(Panel(Text(url, style=f"bold {ACCENT}"), title=f"web UI · {rt.default_project.name}", border_style=ACCENT, expand=False))
         bits = ["daemon on" if not args.no_daemon else "daemon off", f"sandbox {rt.sandbox.mode}",
                 f"{len(rt.cfg.channels)} channel(s)" if rt.cfg.channels and not args.no_channels else "no channels"]
         console.print("[dim]" + " · ".join(bits) + " · Ctrl+C to stop[/dim]")
@@ -826,7 +827,63 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _with_project(url: str, pid: str) -> str:
+    """The web UI opens on the project named in the URL (the folder `cadence web` was launched from)."""
+    return url + ("&" if "?" in url else "?") + f"project={pid}"
+
+
+def _attach_to_running_web(args: argparse.Namespace) -> int | None:
+    """`cadence web` while a Cadence server already listens on the port: add this folder as a project there and
+    open the browser on it, instead of failing on the busy port. Returns None when no server is running."""
+    import json
+    import urllib.error
+    import urllib.request
+
+    from .projects import ProjectError, check_path, fallback_name
+
+    host = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
+    base = f"http://{host}:{args.port}"
+
+    def call(path: str, data: dict | None = None):
+        req = urllib.request.Request(base + path, method="POST" if data is not None else "GET",
+                                     data=json.dumps(data).encode() if data is not None else None,
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            return json.loads(resp.read() or b"null")
+
+    try:
+        status = call("/api/status")
+    except (OSError, ValueError):
+        return None  # nothing (or not Cadence) on the port: start a server as usual
+    if not isinstance(status, dict):
+        return None
+    here = (args.workspace or Path.cwd()).resolve()
+    try:
+        projects = call("/api/projects")
+        found = next((p for p in projects if p.get("path") == str(here)), None)
+        if found is None:
+            try:
+                check_path(str(here))
+            except ProjectError:  # ~ or /: too broad for a project, so open Home instead
+                found = next((p for p in projects if p.get("is_home")), None)
+            else:
+                found = call("/api/projects", {"path": str(here), "name": fallback_name(here)})
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Cadence is already running at {base} but adding {here} failed: {exc}[/red]")
+        return 1
+    url = _with_project(base + "/", found["id"]) if found else base + "/"
+    console.print(f"[{ACCENT}]Cadence is already running[/] · project [bold]{found['name'] if found else 'default'}[/bold] · {url}")
+    if args.open:
+        import webbrowser
+        webbrowser.open(url)
+    return 0
+
+
 async def _amain(args: argparse.Namespace) -> int:
+    if args.command == "web" and not args.token:
+        attached = _attach_to_running_web(args)
+        if attached is not None:
+            return attached
     cfg = load_config(args.workspace)
     rt = await Runtime(cfg).start()
     try:
