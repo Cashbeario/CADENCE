@@ -26,6 +26,14 @@ from .sandbox import Sandbox, SandboxError
 from .store import JsonStore
 from .tools import truncate
 
+MAX_STALLS = 5         # model/agent errors in a row before a task stops retrying and is marked blocked
+STALL_BACKOFF = 60.0   # seconds before the first retry after an error; doubles each time, capped at 30 minutes
+
+
+def stall_delay(stalls: int) -> float:
+    return min(STALL_BACKOFF * 2 ** max(stalls - 1, 0), 1800.0)
+
+
 STATUSES = ("proposed", "pending", "active", "done", "failed", "blocked")
 OPEN = ("proposed", "pending", "active")
 
@@ -51,6 +59,8 @@ class Task:
     reflections: list[dict[str, Any]] = field(default_factory=list)
     result: str = ""
     session: str = ""     # chat session id of the run, for "open transcript"
+    stalls: int = 0       # runs in a row that ended in a model/agent error (reset when a run gets to a verdict)
+    not_before: float = 0.0  # the daemon leaves the task alone until then (backoff after an error)
     created: float = field(default_factory=time.time)
     updated: float = field(default_factory=time.time)
 
@@ -141,6 +151,8 @@ class TaskRunner:
                     return task
                 verify = await self._verify(task)
                 reflection = await self._reflect(task, final, verify)
+                if task.stalls or task.not_before:
+                    self.store.update(task, stalls=0, not_before=0.0)
                 task.reflections.append({"attempt": attempt, "verify": verify, **reflection})
                 for lesson in reflection.get("lessons", []):
                     self.memory.add("procedural", str(lesson), ["lesson", "auto", *reflection.get("areas", [])], task.project)
@@ -167,7 +179,15 @@ class TaskRunner:
             await self.hooks.emit("task_done", {"agent": agent.name, "task_id": task.id, "goal_id": task.goal, "title": task.title,
                                                 "status": task.status, "result": truncate(task.result, 2000)})
         except LLMError as exc:
-            self.store.update(task, status="pending", result=f"model unavailable: {exc}")
+            # Without this, a task whose model call keeps failing goes straight back to the queue and the daemon
+            # relaunches it at once, forever (one new session per run). Back off, then give up and ask.
+            stalls = task.stalls + 1
+            if stalls >= MAX_STALLS:
+                self.store.update(task, status="blocked", stalls=stalls, not_before=0.0, finished=time.time(),
+                                  result=f"stopped after {stalls} errors in a row; retry it when the problem is fixed. Last error: {exc}")
+            else:
+                self.store.update(task, status="pending", stalls=stalls, not_before=time.time() + stall_delay(stalls),
+                                  result=f"model unavailable (error {stalls} of {MAX_STALLS}, will retry): {exc}")
         finally:
             self.agents.pop(task.id, None)
             agent.save_session()

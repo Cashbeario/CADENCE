@@ -335,7 +335,7 @@ def routes(r: web.RouteTableDef, rt: "Runtime", hub: "Hub") -> None:
         elif action == "reject" and t.status in ("proposed", "pending"):
             rt.tasks.update(t, status="failed", result="rejected from the web UI")
         elif action == "retry" and t.status in ("failed", "blocked", "done"):
-            rt.tasks.update(t, status="pending")
+            rt.tasks.update(t, status="pending", stalls=0, not_before=0.0)
         elif action == "interrupt":
             live = rt.runner.agents.get(t.id)
             if live:

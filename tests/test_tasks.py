@@ -108,3 +108,50 @@ async def test_store_is_persistent_and_recovers_active_goals(cfg):
 def test_extract_json_prefers_outermost_array():
     assert extract_json('[{"title": "a"}]') == [{"title": "a"}]
     assert extract_json('here: {"k": [1, 2]} done') == {"k": [1, 2]}
+
+
+async def test_model_errors_back_off_then_block_instead_of_looping(cfg, make_router):
+    """A task whose model keeps failing must not be relaunched straight away, forever (it once ran 1,076 times)."""
+    import time
+
+    from cadence.llm import LLMError
+    from cadence.tasks import MAX_STALLS
+
+    def down(_messages):
+        raise LLMError("connection refused")
+
+    router = make_router(big_script=[down] * (MAX_STALLS + 1))
+    runner, store, _memory = make_runner(cfg, router)
+    task = store.add(Task(title="unit test the ideas module"))
+    await runner.run(task)
+    assert task.status == "pending" and task.stalls == 1 and task.not_before > time.time() + 30
+    for _ in range(MAX_STALLS - 1):
+        await runner.run(task)
+    assert task.status == "blocked" and task.stalls == MAX_STALLS and "errors in a row" in task.result
+
+
+async def test_daemon_waits_out_the_backoff(cfg, make_router):
+    import time
+
+    from cadence.autonomy import Daemon
+
+    runner, store, _memory = make_runner(cfg, make_router())
+    store.add(Task(title="later", not_before=time.time() + 600))
+    ready = store.add(Task(title="now"))
+    daemon = Daemon(cfg, runner, store, lambda *_: None)
+    launched = []
+    daemon._run_task = lambda t: launched.append(t.id) or _noop()  # noqa: SLF001
+    daemon._launch_ready()  # noqa: SLF001
+    assert launched == [ready.id]
+
+
+async def _noop():
+    return None
+
+
+async def test_a_run_that_reaches_a_verdict_clears_the_stall_count(cfg, make_router):
+    router = make_router(big_script=[Completion(content="done it"), reflection("done")])
+    runner, store, _memory = make_runner(cfg, router)
+    task = store.add(Task(title="tidy downloads", stalls=3, not_before=1.0))
+    await runner.run(task)
+    assert task.status == "done" and task.stalls == 0 and task.not_before == 0.0

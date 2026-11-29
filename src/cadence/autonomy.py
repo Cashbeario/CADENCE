@@ -150,7 +150,9 @@ class Daemon:
             return
         paused = {g.id for g in self.planner.goals.all() if g.status != "active"} if self.planner else set()
         archived = self.archived()
-        ready = [t for t in self.store.list("pending") if t.goal not in paused and t.project not in archived]
+        now = time.time()
+        ready = [t for t in self.store.list("pending")
+                 if t.goal not in paused and t.project not in archived and t.not_before <= now]
         if self.user_turns:  # a user directive is being worked on: only user-set or urgent tasks may start beside it
             ready = [t for t in ready if t.source == "user" or t.priority >= 5]
         for task in sorted(ready, key=self._weight, reverse=True)[:free]:

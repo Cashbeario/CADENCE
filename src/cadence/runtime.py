@@ -309,7 +309,7 @@ class Runtime:
             await self.apply_settings({"trust": {"tools": tools}})
         task = self.tasks.get(req.task) if req.task else None
         if task and approved and task.status in ("blocked", "failed", "done"):
-            self.tasks.update(task, status="pending", result=f"approved {req.tool}; resuming", attempts=0)
+            self.tasks.update(task, status="pending", result=f"approved {req.tool}; resuming", attempts=0, stalls=0, not_before=0.0)
             if self.daemon:
                 self.daemon.wake()
         await self.publish({"kind": "changed", "what": "work"})
