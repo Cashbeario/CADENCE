@@ -29,7 +29,7 @@ from .canvas import CanvasStore, canvas_tools
 from .config import Config, McpServerConfig, _apply, read_settings, write_settings
 from .goals import GoalStore, Planner
 from .hooks import Hooks
-from .ideas import IdeaStore, ideate
+from .ideas import Idea, IdeaStore, ideate, ideate_life
 from .llm import ModelRouter
 from .mcp_host import McpHost
 from .memory import MemoryStore, build_memory
@@ -392,19 +392,62 @@ class Runtime:
 
     # ----------------------------------------------------------------- daemon
     async def _ideate(self) -> int:
-        """One idea cycle, rotating through projects (those with active goals first)."""
-        projects = [p for p in self.projects.all() if p.root.is_dir() and not p.archived]
-        if not projects:
-            return 0
+        """One idea cycle. Turns alternate between the whole-life brainstorm (filed under Home) and one project,
+        rotating through projects (those with active goals first), so ideas are not all about code."""
+        projects = [p for p in self.projects.all() if p.root.is_dir() and not p.archived and not p.is_home]
         projects.sort(key=lambda p: (not self.goals.list("active", project=p.id), -p.updated))
-        p = projects[self._idea_turn % len(projects)]
+        turn = self._idea_turn
         self._idea_turn += 1
-        added = await ideate(self.router, self.ideas, self.tasks, self.memory, project=p.id, workspace=p.root,
-                             goals=self.goals.list(project=p.id), auto_approve=self.cfg.auto_approve_ideas,
-                             about=self.profile.render(1200))
+        if not projects or turn % 2 == 0:
+            p = self.home_project
+        else:
+            p = projects[(turn // 2) % len(projects)]
+        return len(await self.brainstorm(p.id, auto_approve=self.cfg.auto_approve_ideas))
+
+    async def brainstorm(self, project: str = "", n: int = 3, auto_approve: bool = False) -> list[Idea]:
+        """Ideas for a project; for Home, ideas about the user's whole life rather than its folder."""
+        p = self.project(project)
+        if p.is_home:
+            added = await ideate_life(self.router, self.ideas, self.tasks, project=p.id, context=self.life_context(),
+                                      goals=self.goals.list(project=p.id), n=n, auto_approve=auto_approve)
+        else:
+            added = await ideate(self.router, self.ideas, self.tasks, self.memory, project=p.id, workspace=p.root,
+                                 goals=self.goals.list(project=p.id), n=n, auto_approve=auto_approve,
+                                 about=self.profile.render(1200), code=p.is_code)
         if added:
             await self.publish({"kind": "ideas", "project": p.id, "count": len(added)})
-        return len(added)
+        return added
+
+    def life_context(self) -> str:
+        """What the partner layer knows, for the whole-life brainstorm."""
+        from .schedule import fmt_time
+
+        now = time.time()
+        names = {p.id: p.name for p in self.projects.all()}
+        sections: list[tuple[str, str]] = [("Today", time.strftime("%A %d %B %Y", time.localtime(now)))]
+        sections.append(("About the user", self.profile.render(2400) or "(little known yet: getting to know them is worth an idea)"))
+        qs = self.profile.open_questions()[:6]
+        if qs:
+            sections.append(("Questions already waiting for them (do not re-ask)", "\n".join(f"- {q.text}" for q in qs)))
+        goals = [g for g in self.goals.list("active")]
+        sections.append(("What they are working toward, across every project",
+                         "\n".join(f"- {g.title} [{names.get(g.project, 'Home')}, priority {g.priority}]" for g in goals[:15]) or "(no goals yet)"))
+        projects = [p for p in self.projects.all() if not p.archived and not p.is_home]
+        sections.append(("Their projects", "\n".join(f"- {p.name} ({'code' if p.is_code else 'folder'})"
+                                                       + (f": {p.description[:120]}" if p.description else "") for p in projects[:15]) or "(none)"))
+        upcoming = self.schedules.upcoming(8)
+        if upcoming:
+            sections.append(("Coming up", "\n".join(f"- {fmt_time(s.next_run, now)}: {s.title}" for s in upcoming)))
+        lately = [m for m in self.memory.all("episodic") if m.created > now - 14 * 86400][-12:]
+        if lately:
+            sections.append(("What they have been doing lately", "\n".join(f"- [{names.get(m.project, 'Home')}] {m.text[:200]}" for m in lately)))
+        facts = [m for m in self.memory.all("semantic") if not m.project][-10:]
+        if facts:
+            sections.append(("Other things you know", "\n".join(f"- {m.text[:200]}" for m in facts)))
+        growth = self.growth.render(600)
+        if growth:
+            sections.append(("Where you (Cadence) are strong or struggling", growth))
+        return "\n\n".join(f"{title}:\n{body}" for title, body in sections)
 
     async def _task_finished(self, agent: Agent, task: Task) -> None:
         """Growth: a finished task is evidence for every area it exercised. Then the usual reflection pass."""

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 from aiohttp import web
 
 from ..goals import GOAL_STATUSES, Goal
-from ..ideas import IDEA_STATUSES, Idea, ideate, promote_to_task
+from ..ideas import IDEA_STATUSES, Idea, promote_to_task
 from ..projects import Project, ProjectError, check_path, suggest_name
 from ..tasks import OPEN, Task
 
@@ -393,8 +393,7 @@ def routes(r: web.RouteTableDef, rt: "Runtime", hub: "Hub") -> None:
     async def generate(req: web.Request) -> web.Response:
         data = await body(req)
         p = rt.project(str(data.get("project", "")))
-        added = await ideate(rt.router, rt.ideas, rt.tasks, rt.memory, project=p.id, workspace=p.root,
-                             goals=rt.goals.list(project=p.id), n=max(1, min(6, int(data.get("n", 3)))))
+        added = await rt.brainstorm(p.id, n=max(1, min(6, int(data.get("n", 3)))))  # Home: whole-life ideas
         await changed("ideas", p.id)
         return web.json_response([idea_dict(i) for i in added])
 

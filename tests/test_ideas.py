@@ -284,3 +284,68 @@ def test_ideate_handles_wrapped_dict_reply(cfg, make_router):
     memory = make_memory(cfg)
     added = asyncio.run(ideate(router, ideas, tasks, memory, project="p1", workspace=cfg.workspace, n=5))
     assert [i.title for i in added] == ["Wrapped idea"]
+
+
+# ───────────────────────────────────────────── whole-life brainstorm (Home) vs project brainstorms
+async def _life_runtime(cfg, router):
+    from cadence.memory import MemoryStore
+    from cadence.runtime import Runtime
+
+    return await Runtime(cfg, router=router, memory=MemoryStore(cfg.state_dir / "m.jsonl")).start()
+
+
+async def test_home_brainstorm_looks_at_the_whole_life_not_the_folder(cfg, make_router):
+    from cadence.goals import Goal
+    from cadence.llm import Completion
+
+    reply = json.dumps([{"title": "Draft a weekly running plan for the half marathon", "description": "d", "size": "task"}])
+    router = make_router(big_script=[Completion(content=reply)])
+    rt = await _life_runtime(cfg, router)
+    try:
+        rt.profile.note("Training for a half marathon in March", "goals")
+        rt.goals.add(Goal(title="Ship the portfolio site", project=rt.default_project.id))
+        rt.schedules.create("Dentist", "tomorrow 09:00")
+        added = await rt.brainstorm(rt.home_project.id)
+        assert [i.title for i in added] == ["Draft a weekly running plan for the half marathon"]
+        assert added[0].project == rt.home_project.id and "life" in added[0].tags
+        system, user = router.big.calls[0][0]["content"], router.big.calls[0][1]["content"]
+        assert "whole life" in system and "Project files" not in user
+        assert "half marathon" in user and "Ship the portfolio site" in user and "Dentist" in user
+    finally:
+        await rt.close()
+
+
+async def test_project_brainstorm_uses_code_or_place_guidance(cfg, make_router):
+    from cadence.ideas import CODE_FOCUS, PLACE_FOCUS
+    from cadence.llm import Completion
+
+    (cfg.workspace / "pyproject.toml").write_text("[project]\nname='x'\n")
+    router = make_router(big_script=[Completion(content="[]"), Completion(content="[]")])
+    rt = await _life_runtime(cfg, router)
+    try:
+        folder = cfg.workspace.parent / "recipes"
+        folder.mkdir()
+        other = rt.projects.ensure(folder, "Recipes")
+        await rt.brainstorm(rt.default_project.id)
+        await rt.brainstorm(other.id)
+        assert CODE_FOCUS in router.big.calls[0][0]["content"] and PLACE_FOCUS in router.big.calls[1][0]["content"]
+    finally:
+        await rt.close()
+
+
+async def test_daemon_idea_turns_alternate_between_life_and_projects(cfg, make_router):
+    rt = await _life_runtime(cfg, make_router())
+    try:
+        picked = []
+
+        async def fake(project="", n=3, auto_approve=False):
+            picked.append(project)
+            return []
+
+        rt.brainstorm = fake
+        for _ in range(4):
+            await rt._ideate()  # noqa: SLF001
+        home, launch = rt.home_project.id, rt.default_project.id
+        assert picked == [home, launch, home, launch]
+    finally:
+        await rt.close()

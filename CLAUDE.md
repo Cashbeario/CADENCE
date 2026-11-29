@@ -64,6 +64,8 @@ several files to piece together:
 - **Autonomy pipeline.** `ideas.py` (inbox) → promoted to `tasks.py` (act → verify → reflect, where the verify
   command's exit code outranks the model) or to `goals.py` (the planner queues 1–3 tasks at a time and re-plans).
   `autonomy.py` (`Daemon`) runs them. `reflect.py` distils lessons into `memory.py`.
+  Idea cycles (`Runtime._ideate` → `Runtime.brainstorm`) alternate between `ideate_life` (Home, fed by
+  `Runtime.life_context()` from the partner layer) and `ideate` for one project (code or place guidance).
 - **Self-improvement loop.** `Agent._recall` uses `MemoryStore.arecall` (a quota per memory kind) and records
   `agent.recalled_ids`. When a task finishes, `TaskRunner` credits those ids (`memory.reinforce`: `helped`/`hurt`,
   never for episodic memories), and the track record nudges ranking. On the daemon heartbeat, `dream.py`

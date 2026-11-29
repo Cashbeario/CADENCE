@@ -62,6 +62,13 @@ setsid nohup cadence web > ~/.cadence/logs/web.log 2>&1 &
 pkill -f "bin/[c]adence web"
 ```
 
+To run `cadence` from any folder, link it onto your PATH: `ln -sf "$PWD/.venv/bin/cadence" ~/.local/bin/cadence`.
+
+The folder you run it from becomes the project you work in. `cadence web` opens the web app on that folder's
+project (registering it if it is new). If Cadence is already running, it adds the folder to the running server
+and opens the browser on it, instead of failing on the busy port. Running it from `~` or `/` opens Home. Use
+`-w <folder>` to pick a different folder, or switch projects in the web app at any time.
+
 The web app is the main interface. A terminal UI is there too: `cadence` (chat), `cadence daemon`,
 `cadence run "add tests for parser.py" --verify "pytest -q"`.
 
@@ -100,6 +107,11 @@ The web app is the main interface. A terminal UI is there too: `cadence` (chat),
   planner. Edit, delete, steer, stop, retry, open the transcript.
 - **Ideas**: an inbox the daemon fills on its heartbeat (or **Brainstorm** on demand). Edit, dismiss, delete, or
   promote to a task or a goal. Nothing runs until promoted, unless `auto_approve_ideas` is on.
+  Idea cycles alternate. One turn is a whole-life brainstorm, filed under **Home**. It uses your profile, goals
+  across every project, what's coming up, what you've been doing lately and Cadence's capability record. It
+  suggests things like plans, research, routines, preparation for events and reminders, not code chores. The
+  other turn brainstorms one project: code projects get feature, bug, test and docs ideas, and other folders get
+  organising, research and chore ideas. **Brainstorm** in Home gives the whole-life kind.
 - **Memory**: semantic search; add and forget memories.
 - **Extensions**: skills (see [Skills](#skills)), Python plugins (reloaded on save), MCP servers (or paste a
   Claude Desktop `mcpServers` block) and hooks (with a Test button). Create, edit, enable/disable and delete
