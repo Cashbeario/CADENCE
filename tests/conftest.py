@@ -41,6 +41,7 @@ def _private_home(tmp_path_factory, monkeypatch):
     """Nothing a test does may write to the real ~/.cadence (caches included)."""
     import cadence.config
     monkeypatch.setattr(cadence.config, "HOME_DIR", tmp_path_factory.mktemp("home"))
+    monkeypatch.setenv("CADENCE_AGENTS_HOME", str(tmp_path_factory.mktemp("dotagents")))  # never the real ~/.agents
 
 
 @pytest.fixture

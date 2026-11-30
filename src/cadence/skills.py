@@ -92,6 +92,8 @@ class Skill:
 
 
 def parse_skill(path: Path) -> Skill:
+    if path.name == "skill.md":
+        return _parse_dotagents_skill(path)
     text = path.read_text(encoding="utf-8")
     match = _FRONT.match(text)
     if not match:
@@ -115,12 +117,41 @@ def parse_skill(path: Path) -> Skill:
     files = []
     for p in sorted(path.parent.rglob("*")):
         rel = p.relative_to(path.parent)
-        if p.is_file() and p.name != "SKILL.md" and not any(part in SKIP_NAMES for part in rel.parts):
+        if p.is_file() and p.name not in ("SKILL.md", "skill.md") and not any(part in SKIP_NAMES for part in rel.parts):
             files.append(rel.as_posix())
     if len(files) > 200:
         warnings.append(f"{len(files)} bundled files; only the first 200 are listed to the agent")
     return Skill(name=name, description=desc, path=path, body=match.group(2), files=files[:200],
                  meta={k: v for k, v in meta.items() if k not in ("name", "description")}, warnings=warnings)
+
+
+def skill_files(root: Path) -> list[Path]:
+    """`<root>/<name>/SKILL.md` (Agent Skills), or `<root>/<id>/skill.md` (.agents protocol) when there is no SKILL.md."""
+    out = []
+    for d in sorted(p for p in root.iterdir() if p.is_dir()):
+        names = {c.name for c in d.iterdir()} if d.is_dir() else set()
+        if "SKILL.md" in names:
+            out.append(d / "SKILL.md")
+        elif "skill.md" in names:
+            out.append(d / "skill.md")
+    return out
+
+
+def _parse_dotagents_skill(path: Path) -> Skill:
+    """A .agents protocol skill: `id` (or the folder) is the name, `name` is a display title, `enabled: false` hides it."""
+    from .dotagents import enabled, frontmatter
+
+    meta, body = frontmatter(path.read_text(encoding="utf-8"))
+    name = str(meta.get("id") or path.parent.name).strip()
+    desc = str(meta.get("description") or meta.get("name") or "").strip()
+    if not desc:
+        raise SkillError("frontmatter requires a 'description'")
+    if not enabled(meta):
+        raise SkillError("disabled (enabled: false)")
+    files = sorted(p.relative_to(path.parent).as_posix() for p in path.parent.rglob("*")
+                   if p.is_file() and p != path and not any(x in SKIP_NAMES for x in p.relative_to(path.parent).parts))
+    return Skill(name=name, description=desc, path=path, body=body, files=files[:200],
+                 meta={k: v for k, v in meta.items() if k not in ("id", "description")}, warnings=[])
 
 
 class SkillRegistry:
@@ -141,7 +172,7 @@ class SkillRegistry:
         for root in self.dirs:  # later dirs override earlier ones (workspace beats user)
             if not root.is_dir():
                 continue
-            for skill_md in sorted(root.glob("*/SKILL.md")):
+            for skill_md in skill_files(root):
                 try:
                     skill = parse_skill(skill_md)
                 except Exception as exc:  # noqa: BLE001

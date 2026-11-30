@@ -220,7 +220,10 @@ export type Settings = {
   browser: { enabled: boolean; headless: boolean; executable: string };
   trust: { mode: TrustMode; earn_after: number; tools: Record<string, "auto" | "ask" | "deny"> };
   checkin: { enabled: boolean; when: string };
-  partner: { home_dir: string; home_space: string; learn_environment: boolean };
+  partner: {
+    home_dir: string; home_space: string; learn_environment: boolean;
+    dotagents: "off" | "project" | "global" | "both"; agents_dir: string; agents_dir_exists: boolean;
+  };
   ui: Record<string, unknown>;
   locked: Record<string, string>;
   restart_required: string[];

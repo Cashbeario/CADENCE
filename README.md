@@ -224,6 +224,34 @@ Plugins are Python and run with the agent's privileges. The agent is told to ins
 ask or approve the source. Turn the feature off with `self_extend: false`, or stop loading project plugins with
 `project_plugins: false` (both in `config.yaml`; also settable in `settings.json`).
 
+## The .agents folders
+
+Cadence can also read the [.agents protocol](https://dotagentsprotocol.com) folders as extra context, so setup
+you keep there for other tools works here too. This is optional and off by default. Choose it under
+**Partner → Check-ins and learning → .agents folders as context**, or set `dotagents` in the config:
+
+- `off`: neither layer is read (the default).
+- `project`: `<project>/.agents/` in each project.
+- `global`: `~/.agents/`, which applies everywhere.
+- `both`: both layers; the project's wins a clash.
+
+A layer is only read when its folder exists. Cadence reads these folders and never writes to them. A global
+folder full of skills makes every prompt longer, since each skill's name and description go into it.
+
+| File | Becomes |
+| --- | --- |
+| `agents.md`, `system-prompt.md` | part of the system prompt (global first, then the project's) |
+| `skills/<id>/skill.md` (or `SKILL.md`) | a skill; `id`, or the folder name, is its name, and `enabled: false` hides it |
+| `mcp.json` (`mcpServers`) | MCP servers (stdio only); a server with the same name in Cadence's settings wins |
+| `agents/<id>/agent.md` | a named subagent for `spawn_subagent` (the body is its system prompt) |
+| `tasks/<id>/task.md` | a recurring schedule that queues the body as a task (`intervalMinutes`, `runOnStartup`, `enabled`) |
+| `memories/*.md` | a memory (`title`, `content` and the body; `kind: procedural` for a how-to; `tags`, `importance`) |
+
+The folders are re-read at start-up and on every daemon heartbeat. Editing a task or memory file updates the
+schedule or memory, and deleting or disabling the file removes it. Turning a layer off removes the schedules and
+memories it added. `models.json`, `layouts/` and plugin bundles are not read. Set `agents_home` (or
+`CADENCE_AGENTS_HOME`) to use a different global folder.
+
 ## Marketplaces and Claude Code-style plugins
 
 Cadence reads the same plugin and marketplace formats as Claude Code, so existing plugins work.
@@ -413,7 +441,7 @@ Daemon
 - **Skills** (`skills.py`): progressive disclosure: name + description in the prompt, `load_skill` for the
   instructions and resource index, then `read_skill_file` / `run_skill_script` / `use_skill_asset` on demand.
   Scripts get a per-call read-only mount of their skill folder, so they work even though the sandbox hides
-  `$HOME`. `AGENTS.md` and `SOUL.md` in a project are read too.
+  `$HOME`. `AGENTS.md` and `SOUL.md` in a project are read too, as are the `.agents` folders (`dotagents.py`).
 - **Hooks** (`hooks.py`): `session_start`, `user_prompt`, `pre_tool`, `post_tool`, `stop`, `task_done`,
   `goal_achieved`. Same protocol as Claude Code: JSON on stdin; exit 0 adds stdout as context; exit 2
   blocks, with stderr as the reason.

@@ -18,6 +18,7 @@ import yaml
 from .migrate import legacy_env, migrate_home, migrate_project
 
 legacy_env()  # KESTREL_* (pre-rename) variables still work
+DOTAGENTS_MODES = ("off", "project", "global", "both")
 HOME_DIR = Path(os.environ.get("CADENCE_HOME", Path.home() / ".cadence"))
 
 
@@ -137,6 +138,8 @@ class Config:
     checkin: dict[str, Any] = field(default_factory=lambda: {"enabled": True, "when": "daily 08:30"})
     home_dir: str = ""              # the Home space's folder; empty = ~/.cadence/home
     learn_environment: bool = True  # survey the machine (programs, folders, OS) at start-up and daily
+    dotagents: str = "off"          # .agents protocol folders as extra context: off | project | global | both (see dotagents.py)
+    agents_home: str = ""           # the global .agents folder; empty = $CADENCE_AGENTS_HOME or ~/.agents
 
     def __post_init__(self) -> None:
         self.workspace = Path(self.workspace).resolve()
@@ -144,10 +147,32 @@ class Config:
         self.skill_dirs = [Path(p) for p in self.skill_dirs] or [
             self.home / "skills",
             self.workspace / ".cadence" / "skills",
-            self.workspace / ".agents" / "skills",
-        ]
+        ]  # .agents/skills come in through the `dotagents` setting (runtime.Scope)
         # global plugins only: each project loads its own <project>/.cadence/plugins (see runtime.Scope)
         self.plugin_dirs = [Path(p) for p in self.plugin_dirs] or [self.home / "plugins"]
+
+    @property
+    def dotagents_mode(self) -> str:
+        v = self.dotagents
+        if isinstance(v, bool):  # an early config said true/false
+            return "both" if v else "off"
+        v = str(v).strip().lower()
+        return v if v in DOTAGENTS_MODES else "off"
+
+    @property
+    def agents_global(self) -> Path | None:
+        """~/.agents when the global layer is on and the folder exists."""
+        return self.agents_dir if self.dotagents_mode in ("global", "both") and self.agents_dir.is_dir() else None
+
+    @property
+    def agents_project(self) -> bool:
+        return self.dotagents_mode in ("project", "both")
+
+    @property
+    def agents_dir(self) -> Path:
+        """The global .agents folder (dotagents protocol)."""
+        raw = self.agents_home or os.environ.get("CADENCE_AGENTS_HOME") or str(Path.home() / ".agents")
+        return Path(raw).expanduser()
 
     @property
     def state_dir(self) -> Path:
@@ -188,7 +213,7 @@ SCALARS = {
     "max_iterations", "tool_timeout", "compact_trigger", "compact_target", "keep_recent_messages",
     "tool_output_limit", "reflection_cycles", "max_reflections_per_goal", "allow_shell", "self_extend", "project_plugins",
     "auto_approve_ideas", "max_parallel_goals", "goal_daily_tasks", "goal_review_minutes", "reflect_after_turns",
-    "home_dir", "learn_environment",
+    "home_dir", "learn_environment", "dotagents", "agents_home",
 }
 
 

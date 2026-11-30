@@ -475,6 +475,21 @@ function Trust({ data, reload }: { data: Partner; reload: () => void }) {
             <span className="text-muted">Look around this machine daily (programs, folder names, OS; never file contents)</span>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[13px]">
+            <span className="text-muted">.agents folders as context</span>
+            <select className="input h-8 w-auto py-0 text-[13px]" value={settings.partner.dotagents}
+              onChange={(e) => void patch({ partner: { dotagents: e.target.value } })}>
+              <option value="off">off</option>
+              <option value="project">project (&lt;project&gt;/.agents)</option>
+              <option value="global">global ({settings.partner.agents_dir})</option>
+              <option value="both">both (project wins)</option>
+            </select>
+            <span className="text-xs text-faint">
+              instructions, skills, MCP servers, subagents, repeat tasks and memories, read when the folder exists
+              {settings.partner.dotagents !== "off" && settings.partner.dotagents !== "project" && !settings.partner.agents_dir_exists
+                ? ` (${settings.partner.agents_dir} not found)` : ""}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-[13px]">
             <span className="text-muted">Home folder</span>
             <input className="input h-8 min-w-[16rem] flex-1 py-0 font-mono text-[12.5px]" defaultValue={settings.partner.home_dir}
               placeholder={settings.partner.home_space}

@@ -80,6 +80,12 @@ several files to piece together:
     events, and `${CLAUDE_PLUGIN_ROOT}` is expanded.
   - `selfextend.py`: the agent's own tools for creating and installing skills and native plugins in `project`
     or `global` scope.
+- **.agents protocol** (`dotagents.py`): optional, `cfg.dotagents` = off (default) | project | global | both, read
+  through `cfg.agents_global` (None when off or missing) and `cfg.agents_project`. Reads `~/.agents` (`cfg.agents_dir`;
+  tests point `CADENCE_AGENTS_HOME` at a temp dir) and `<project>/.agents`, never writes them. Instructions are added in `Agent.system_prompt`, skills
+  through the `Scope` skill dirs (`skill.md` parsing is in `skills.py`), subagents in `Scope.apply_cc_sync`, and MCP
+  servers in separate `agents_mcp` hosts. `Runtime.sync_dotagents` (at start-up and on each heartbeat) mirrors tasks into
+  schedules (`source=".agents:<scope>:<id>"`) and memories (tag `agents:<scope>:<id>`).
 - **Hooks** (`hooks.py`) follow Claude Code's protocol: JSON on stdin, exit 0 adds stdout as context, exit 2
   blocks with stderr as the reason.
 - **Config layering** (`config.py`): defaults < `~/.cadence/config.yaml` < `<project>/.cadence/config.yaml` <

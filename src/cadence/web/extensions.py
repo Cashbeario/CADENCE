@@ -99,7 +99,8 @@ def routes(r: web.RouteTableDef, rt: "Runtime", hub: "Hub") -> None:
             "browser": {"enabled": True, "headless": True, "executable": "", **cfg.browser},
             "trust": {"mode": "balanced", "earn_after": 3, "tools": {}, **cfg.trust},
             "checkin": {"enabled": True, "when": "daily 08:30", **cfg.checkin},
-            "partner": {"home_dir": cfg.home_dir, "home_space": str(cfg.home_space), "learn_environment": cfg.learn_environment},
+            "partner": {"home_dir": cfg.home_dir, "home_space": str(cfg.home_space), "learn_environment": cfg.learn_environment,
+                        "dotagents": cfg.dotagents_mode, "agents_dir": str(cfg.agents_dir), "agents_dir_exists": cfg.agents_dir.is_dir()},
             "ui": read_settings(cfg).get("ui", {}),
             "locked": {path: env for env, path in ENV_LOCKS.items() if os.environ.get(env)},
             "restart_required": sorted(rt.restart_required),
@@ -184,6 +185,12 @@ def routes(r: web.RouteTableDef, rt: "Runtime", hub: "Hub") -> None:
         for k, v in (data.get("partner") or {}).items():
             if k == "learn_environment":
                 patch[k] = bool(v)
+            elif k == "dotagents":
+                from ..config import DOTAGENTS_MODES
+
+                if str(v) not in DOTAGENTS_MODES:
+                    raise web.HTTPBadRequest(text=f"dotagents must be one of {', '.join(DOTAGENTS_MODES)}")
+                patch[k] = str(v)
             elif k == "home_dir":
                 from ..projects import ProjectError, check_path
 

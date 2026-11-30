@@ -35,6 +35,7 @@ from .mcp_host import McpHost
 from .memory import MemoryStore, build_memory
 from .reflect import reflect, transcript
 from .dream import Dreamer
+from . import dotagents
 from .migrate import migrate_project
 from .plugins import PluginManager
 from .ccplugins import AgentDef, Command, PluginSpec, PluginStore
@@ -74,7 +75,10 @@ class Scope:
         base = rt.cfg
         self._rt = rt
         self._global_dirs = [d for d in base.skill_dirs if base.workspace not in Path(d).resolve().parents]
-        self._project_dirs = [root / ".cadence" / "skills", root / ".agents" / "skills"]
+        self._dot_skills = base.agents_global / "skills" if base.agents_global is not None else None
+        if self._dot_skills is not None:  # ~/.agents/skills: lowest precedence
+            self._global_dirs = [self._dot_skills, *self._global_dirs]
+        self._project_dirs = [root / ".cadence" / "skills"] + ([root / ".agents" / "skills"] if base.agents_project else [])
         self.cfg = ScopedConfig(base, root, self._global_dirs + self._project_dirs)
         self.commands: dict[str, Command] = {}   # Claude Code-style plugin slash commands, by "plugin:name"
         self.agents: dict[str, AgentDef] = {}    # plugin subagents, by name
@@ -89,6 +93,7 @@ class Scope:
         # <project>/.cadence/plugins load into this project's registry and hooks only
         self.plugins = PluginManager([root / ".cadence" / "plugins"], base.disabled_plugins, ns=f"{project.id}_", entry_points=False)
         self.mcp = McpHost([], self.registry)  # MCP servers of this project's marketplace plugins
+        self.agents_mcp = McpHost([], self.registry)  # MCP servers of <project>/.agents/mcp.json
         for tool in builtin_tools(self.workspace, allow_shell=base.allow_shell, output_limit=base.tool_output_limit,
                                   sandbox=self.sandbox, vision=rt.router.vision):
             self.registry.register(tool)
@@ -115,6 +120,18 @@ class Scope:
                 self._mcp_task = asyncio.get_running_loop().create_task(self.mcp.sync([m for s in self.cc_specs for m in s.mcp]))
             except RuntimeError:  # no event loop yet (sync callers): servers start on the next reload
                 pass
+        if self.dotagents_mcp():
+            try:
+                self._agents_mcp_task = asyncio.get_running_loop().create_task(self.agents_mcp.sync(self.dotagents_mcp()))
+            except RuntimeError:
+                pass
+
+    def dotagents_mcp(self) -> list[McpServerConfig]:
+        """<project>/.agents/mcp.json servers (the global ~/.agents ones run in the runtime's own host)."""
+        if not self._rt.cfg.agents_project:
+            return []
+        taken = {m.name for m in self._rt.cfg.mcp_servers}
+        return [m for m in dotagents.mcp_servers(self.project.root / ".agents", None) if m.name not in taken]
 
     def apply_cc_sync(self) -> None:
         """Recompute everything marketplace plugins contribute to this project, in place (live agents see it)."""
@@ -128,9 +145,14 @@ class Scope:
         self.skills.scan()
         self.commands.clear()
         self.agents.clear()
+        g = rt.cfg.agents_global
+        if g is not None:  # ~/.agents/agents first: anything more specific wins a name clash
+            self.agents.update({a.name: a for a in dotagents.subagents(g, None)})
         for s in specs:  # project plugins come last, so they win a name clash
             self.commands.update({c.name: c for c in s.commands})
             self.agents.update({a.name: a for a in s.agents})
+        if rt.cfg.agents_project:  # <project>/.agents/agents win over everything
+            self.agents.update({a.name: a for a in dotagents.subagents(self.project.root / ".agents", None)})
         self.hooks.own_shell[:] = [h for s in self.cc_specs for h in s.hooks]
 
     async def apply_cc(self) -> None:
@@ -154,11 +176,12 @@ class Scope:
 
     def close(self) -> None:
         self.plugins.unload_all()
-        if self.mcp.connections:
-            try:
-                asyncio.get_running_loop().create_task(self.mcp.stop())
-            except RuntimeError:
-                pass
+        for host in (self.mcp, self.agents_mcp):
+            if host.connections:
+                try:
+                    asyncio.get_running_loop().create_task(host.stop())
+                except RuntimeError:
+                    pass
 
     def instructions(self) -> str:
         p = self.project
@@ -193,6 +216,8 @@ class Runtime:
         self.cc_global: list[PluginSpec] = []          # plugins installed for every project
         self.cc_errors: list[str] = []
         self.cc_mcp = McpHost([], self.registry)       # their MCP servers
+        self.agents_mcp = McpHost([], self.registry)   # ~/.agents/mcp.json servers
+        self.dotagents_warnings: list[str] = []
         self.sandbox = Sandbox(cfg.sandbox, cfg.workspace)
         self.hooks = Hooks(cfg.hooks, cfg.workspace)
         self.plugins = PluginManager(cfg.plugin_dirs, cfg.disabled_plugins)
@@ -253,7 +278,40 @@ class Runtime:
         await self.mcp.start()
         self.plugins.load(self.registry, self.hooks, self.cfg, self.memory)  # last, so plugins may wrap anything
         await self.reload_cc()
+        await self.sync_dotagents()
         return self
+
+    # -------------------------------------------------------------- .agents
+    async def sync_dotagents(self) -> dict[str, Any]:
+        """Re-read the .agents folders (see dotagents.py): global MCP servers, repeat tasks → schedules, memories,
+        and subagents/skills of scopes already built. Runs at start-up and on every heartbeat. Never raises."""
+        report: dict[str, Any] = {}
+        try:
+            # Turned off (or a layer switched off): the sync still runs, with nothing wanted, so what that layer
+            # put in schedules and memory is removed again.
+            warnings: list[str] = []
+            g = self.cfg.agents_global
+            taken = {m.name for m in self.cfg.mcp_servers}
+            await self.agents_mcp.sync([m for m in dotagents.mcp_servers(g, None, warnings) if m.name not in taken] if g else [])
+            projects = [p for p in self.projects.all() if not p.archived and p.root.is_dir()] if self.cfg.agents_project else []
+            tasks = (dotagents.task_defs(g, "global") if g else []) + [
+                d for p in projects for d in dotagents.task_defs(p.root / ".agents", p.id, p.id)]
+            report["tasks"] = dotagents.sync_tasks(self.schedules, tasks)
+            mems = (dotagents.memory_defs(g, "global") if g else []) + [
+                d for p in projects for d in dotagents.memory_defs(p.root / ".agents", p.id, p.id)]
+            live = {p.id for p in self.projects.all() if not p.archived}  # archived projects keep what they had
+            report["memories"] = dotagents.sync_memories(self.memory, mems, {"global", *live})
+            for sc in self._scopes.values():
+                sc.apply_cc_sync()  # picks up new or changed subagents and skills
+                await sc.agents_mcp.sync(sc.dotagents_mcp())
+            self.dotagents_warnings = warnings
+            if any(n for part in ("tasks", "memories") for n in report[part].values()):
+                log.info(".agents sync: %s", report)
+                await self.publish({"kind": "changed", "what": "schedules"})
+                await self.publish({"kind": "memory", "project": ""})
+        except Exception:  # noqa: BLE001 — a bad .agents file must not stop start-up or the daemon
+            log.exception(".agents sync failed")
+        return report
 
     # ---------------------------------------------------------------- events
     async def publish(self, msg: dict[str, Any]) -> None:
@@ -367,6 +425,9 @@ class Runtime:
             self.hooks.set_shell(self.cfg.hooks)
         if "mcp_servers" in keys:
             await self.mcp.sync(self.cfg.mcp_servers)
+        if keys & {"dotagents", "agents_home"}:
+            self.forget_scopes()  # skill dirs and subagents are fixed per scope
+            await self.sync_dotagents()
         if "plugins" in keys:
             self.plugins.sync(self.cfg.disabled_plugins)
             for sc in self._scopes.values():
@@ -516,6 +577,7 @@ class Runtime:
         """On the daemon's heartbeat: refresh the environment survey and turn weak areas into growth ideas."""
         if self.cfg.learn_environment:
             await asyncio.to_thread(self.environment.refresh)
+        await self.sync_dotagents()
         added = growth_ideas(self)
         if added:
             await self.publish({"kind": "ideas", "project": self.home_project.id, "count": len(added)})
@@ -564,7 +626,9 @@ class Runtime:
         await self.browser.close()
         await self.mcp.stop()
         await self.cc_mcp.stop()
+        await self.agents_mcp.stop()
         for sc in self._scopes.values():
             await sc.mcp.stop()
+            await sc.agents_mcp.stop()
         await self.memory.aclose()
         await self.router.aclose()

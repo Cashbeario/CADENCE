@@ -176,6 +176,12 @@ class Agent:
         ):
             if path.is_file():
                 parts.append((8, f"## {label}\n{truncate(path.read_text(encoding='utf-8', errors='ignore'), 6000)}"))
+        g, proj = getattr(self.cfg, "agents_global", None), getattr(self.cfg, "agents_project", False)
+        if g is not None or proj:  # .agents protocol: agents.md and system-prompt.md, global then project
+            from .dotagents import instructions as dot_instructions
+
+            for label, text in dot_instructions(g, self.cfg.workspace if proj else None):
+                parts.append((8, f"## {label}\n{text}"))
         if self.extra_instructions:
             parts.append((9, self.extra_instructions))
         surfaces = []
